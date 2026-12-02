@@ -1,0 +1,307 @@
+import { FontAwesome } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useContext, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Input from "../../components/Input";
+import { AuthContext } from "../../context/AuthContext";
+
+export default function Signup() {
+  const { signUp } = useContext(AuthContext);
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const {
+    control,
+    handleSubmit,
+    getValues,
+    formState: { errors },
+  } = useForm({
+    defaultValues: {
+      name: "",
+      email: "",
+      phone: "",
+      password: "",
+      confirmPassword: "",
+    },
+  });
+
+  const onSubmit = (data) => {
+    signUp(data.name, data.email, data.password);
+
+    router.push("/(auth)/role");
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.logoContainer}>
+        <View style={styles.logo}>
+          <FontAwesome name="bus" size={28} color="#FFFFFF" />
+        </View>
+
+        <Text style={styles.appName}>VanLily</Text>
+      </View>
+
+      <Text style={styles.heading}>Create Account</Text>
+
+      <Text style={styles.description}>
+        Join VanLily and make every journey safer.
+      </Text>
+
+      <View style={styles.form}>
+        <Controller
+          control={control}
+          name="name"
+          rules={{
+            required: "Full name is required",
+            minLength: {
+              value: 3,
+              message: "Name must contain at least 3 characters",
+            },
+          }}
+          render={({ field: { onChange, value } }) => (
+            <Input
+              label="Full Name"
+              placeholder="Enter your full name"
+              value={value}
+              onChangeText={onChange}
+              error={errors.name?.message}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="email"
+          rules={{
+            required: "Email is required",
+            pattern: {
+              value: /^\S+@\S+\.\S+$/,
+              message: "Enter a valid email address",
+            },
+          }}
+          render={({ field: { onChange, value } }) => (
+            <Input
+              label="Email Address"
+              placeholder="Enter your email"
+              value={value}
+              onChangeText={onChange}
+              keyboardType="email-address"
+              error={errors.email?.message}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="phone"
+          rules={{
+            required: "Phone number is required",
+            minLength: {
+              value: 11,
+              message: "Phone number must be exactly 11 digits",
+            },
+            maxLength: {
+              value: 11,
+              message: "Phone number must be exactly 11 digits",
+            },
+            pattern: {
+              value: /^03[0-9]{9}$/,
+              message: "Enter a valid Pakistani mobile number",
+            },
+          }}
+          render={({ field: { onChange, value } }) => (
+            <Input
+              label="Phone Number"
+              placeholder="03XXXXXXXXX"
+              value={value}
+              onChangeText={onChange}
+              keyboardType="phone-pad"
+              maxLength={11}
+              error={errors.phone?.message}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="password"
+          rules={{
+            required: "Password is required",
+            minLength: {
+              value: 6,
+              message: "Password must contain at least 6 characters",
+            },
+          }}
+          render={({ field: { onChange, value } }) => (
+            <View>
+              <Input
+                label="Password"
+                placeholder="Create a password"
+                value={value}
+                onChangeText={onChange}
+                secureTextEntry={!showPassword}
+                error={errors.password?.message}
+              />
+
+              <Pressable
+                style={styles.eyeButton}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                <FontAwesome
+                  name={showPassword ? "eye-slash" : "eye"}
+                  size={18}
+                  color="#79695B"
+                />
+              </Pressable>
+            </View>
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="confirmPassword"
+          rules={{
+            required: "Please confirm your password",
+            validate: (value) =>
+              value === getValues("password") || "Passwords do not match",
+          }}
+          render={({ field: { onChange, value } }) => (
+            <View>
+              <Input
+                label="Confirm Password"
+                placeholder="Re-enter your password"
+                value={value}
+                onChangeText={onChange}
+                secureTextEntry={!showConfirmPassword}
+                error={errors.confirmPassword?.message}
+              />
+
+              <Pressable
+                style={styles.eyeButton}
+                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                <FontAwesome
+                  name={showConfirmPassword ? "eye-slash" : "eye"}
+                  size={18}
+                  color="#79695B"
+                />
+              </Pressable>
+            </View>
+          )}
+        />
+
+        <Pressable style={styles.signupButton} onPress={handleSubmit(onSubmit)}>
+          <Text style={styles.signupButtonText}>Create Account</Text>
+
+          <FontAwesome name="arrow-right" size={16} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Already have an account?</Text>
+
+        <Pressable onPress={() => router.replace("/(auth)/login")}>
+          <Text style={styles.loginText}> Login</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#F6F0E6",
+  },
+
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 25,
+    paddingTop: 45,
+    paddingBottom: 35,
+  },
+
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: 30,
+  },
+
+  logo: {
+    width: 55,
+    height: 55,
+    backgroundColor: "#493B32",
+    borderRadius: 17,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  appName: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#493B32",
+    marginTop: 9,
+  },
+
+  heading: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#493B32",
+  },
+
+  description: {
+    fontSize: 14,
+    color: "#79695B",
+    marginTop: 8,
+    marginBottom: 25,
+  },
+
+  form: {
+    width: "100%",
+  },
+
+  eyeButton: {
+    position: "absolute",
+    right: 16,
+    top: 43,
+    padding: 8,
+  },
+
+  signupButton: {
+    height: 54,
+    backgroundColor: "#493B32",
+    borderRadius: 13,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 10,
+  },
+
+  signupButtonText: {
+    fontSize: 16,
+    color: "#FFFFFF",
+    fontWeight: "600",
+  },
+
+  footer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginTop: 30,
+  },
+
+  footerText: {
+    fontSize: 14,
+    color: "#79695B",
+  },
+
+  loginText: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: "#493B32",
+  },
+});
