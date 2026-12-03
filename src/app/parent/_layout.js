@@ -1,10 +1,10 @@
 import { Stack } from "expo-router";
+import { ParentProvider } from "../../context/ParentContext";
 
 export default function ParentLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="child/[id]" />
-    </Stack>
+    <ParentProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </ParentProvider>
   );
 }
