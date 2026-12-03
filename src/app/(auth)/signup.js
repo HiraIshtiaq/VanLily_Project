@@ -2,7 +2,14 @@ import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useContext, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Input from "../../components/Input";
 import { AuthContext } from "../../context/AuthContext";
 
@@ -27,10 +34,19 @@ export default function Signup() {
     },
   });
 
-  const onSubmit = (data) => {
-    signUp(data.name, data.email, data.password);
+  const onSubmit = async (data) => {
+    try {
+      await signUp(
+        data.name,
+        data.email.trim().toLowerCase(),
+        data.password,
+        data.phone,
+      );
 
-    router.push("/(auth)/role");
+      router.push("/(auth)/role");
+    } catch (error) {
+      Alert.alert("Signup Failed", "Unable to create your account.");
+    }
   };
 
   return (
@@ -133,7 +149,7 @@ export default function Signup() {
           rules={{
             required: "Password is required",
             minLength: {
-              value: 6,
+              value: 8,
               message: "Password must contain at least 6 characters",
             },
           }}
