@@ -3,15 +3,30 @@ import { useRouter } from "expo-router";
 import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AuthContext } from "../../context/AuthContext";
+import { useParent } from "../../hooks/useParent";
 import { useTransport } from "../../hooks/useTransport";
 
 export default function ParentRequests() {
   const router = useRouter();
-
   const { user } = useContext(AuthContext);
-  const { getParentRequests } = useTransport();
 
-  const requests = getParentRequests(user?.email || "");
+  const { getParentRequests } = useTransport();
+  const { driverChangeRequests } = useParent();
+
+  const email = user?.email || "";
+
+  const transportRequests = getParentRequests(email);
+
+  const changeRequests = driverChangeRequests
+    .filter((request) => request.parentEmail === email)
+    .map((request) => ({
+      ...request,
+      driverName: request.newDriver,
+      driverPhone: request.newDriverPhone,
+      requestType: "Driver Change",
+    }));
+
+  const requests = [...changeRequests, ...transportRequests];
 
   function getStatusColor(status) {
     if (status === "Accepted") {
@@ -68,10 +83,16 @@ export default function ParentRequests() {
                 </View>
 
                 <View style={styles.driverInfo}>
-                  <Text style={styles.driverName}>{request.driverName}</Text>
+                  <Text style={styles.driverName}>
+                    {request.driverName || "Driver"}
+                  </Text>
 
                   <Text style={styles.date}>
-                    Submitted: {request.createdAt}
+                    {request.requestType || "Transport Request"}
+                  </Text>
+
+                  <Text style={styles.date}>
+                    Submitted: {request.createdAt || "Recently"}
                   </Text>
                 </View>
 
@@ -91,32 +112,58 @@ export default function ParentRequests() {
 
               <Text style={styles.sectionTitle}>Child Details</Text>
 
-              <Text style={styles.detail}>Name: {request.childName}</Text>
+              <Text style={styles.detail}>
+                Name: {request.childName || "Not provided"}
+              </Text>
 
-              <Text style={styles.detail}>Class: {request.className}</Text>
+              <Text style={styles.detail}>
+                Class: {request.className || "Not provided"}
+              </Text>
 
-              <Text style={styles.detail}>School: {request.school}</Text>
+              <Text style={styles.detail}>
+                School: {request.school || "Not provided"}
+              </Text>
+
+              {request.requestType === "Driver Change" && (
+                <>
+                  <View style={styles.divider} />
+
+                  <Text style={styles.sectionTitle}>Driver Change Details</Text>
+
+                  <Text style={styles.detail}>
+                    Previous Driver: {request.currentDriver || "Not provided"}
+                  </Text>
+                </>
+              )}
 
               <View style={styles.divider} />
 
               <Text style={styles.sectionTitle}>Driver Details</Text>
 
-              <Text style={styles.detail}>Van: {request.van}</Text>
+              <Text style={styles.detail}>
+                Van: {request.van || "Not provided"}
+              </Text>
 
-              <Text style={styles.detail}>Phone: {request.driverPhone}</Text>
+              <Text style={styles.detail}>
+                Phone: {request.driverPhone || "Not provided"}
+              </Text>
 
-              <Text style={styles.detail}>Pickup: {request.pickupTime}</Text>
+              <Text style={styles.detail}>
+                Pickup: {request.pickupTime || "Not provided"}
+              </Text>
 
-              <Text style={styles.detail}>Drop-off: {request.dropTime}</Text>
+              <Text style={styles.detail}>
+                Drop-off: {request.dropTime || "Not provided"}
+              </Text>
 
               <View style={styles.divider} />
 
               <Text style={styles.detail}>
-                Pickup Location: {request.pickupLocation}
+                Pickup Location: {request.pickupLocation || "Not provided"}
               </Text>
 
               <Text style={styles.detail}>
-                Home Address: {request.homeAddress}
+                Home Address: {request.homeAddress || "Not provided"}
               </Text>
 
               {request.instructions ? (

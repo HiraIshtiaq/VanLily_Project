@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AuthContext } from "../../../context/AuthContext";
-import useParent from "../../../hooks/useParent";
+import { useParent } from "../../../hooks/useParent";
 
 export default function ParentDashboard() {
   const router = useRouter();

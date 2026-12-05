@@ -9,40 +9,62 @@ export function ParentProvider({ children }) {
   const [driverChangeRequests, setDriverChangeRequests] = useState([]);
 
   const getChildById = useCallback(
-    (id) => {
-      return childrenList.find((child) => child.id === String(id));
-    },
+    (id) => childrenList.find((child) => String(child.id) === String(id)),
     [childrenList],
   );
 
   const updateChildStatus = useCallback((id, status) => {
     setChildrenList((previousChildren) =>
       previousChildren.map((child) =>
-        child.id === String(id) ? { ...child, status } : child,
+        String(child.id) === String(id) ? { ...child, status } : child,
       ),
     );
   }, []);
 
+  const addChild = useCallback((child) => {
+    setChildrenList((previousChildren) => {
+      const alreadyExists = previousChildren.some(
+        (item) => String(item.id) === String(child.id),
+      );
+
+      if (alreadyExists) {
+        return previousChildren.map((item) =>
+          String(item.id) === String(child.id) ? { ...item, ...child } : item,
+        );
+      }
+
+      return [...previousChildren, child];
+    });
+  }, []);
+
   const addAbsenceRequest = useCallback((request) => {
     setAbsenceRequests((previousRequests) => [
-      {
-        id: Date.now().toString(),
-        ...request,
-        status: "Pending",
-      },
+      { id: Date.now().toString(), ...request, status: "Pending" },
       ...previousRequests,
     ]);
   }, []);
 
   const addDriverChangeRequest = useCallback((request) => {
     setDriverChangeRequests((previousRequests) => [
-      {
-        id: Date.now().toString(),
-        ...request,
-        status: "Pending",
-      },
+      { id: Date.now().toString(), ...request, status: "Pending" },
       ...previousRequests,
     ]);
+  }, []);
+
+  const getDriverChangeRequests = useCallback(
+    (driverId) =>
+      driverChangeRequests.filter(
+        (request) => request.newDriverId === driverId,
+      ),
+    [driverChangeRequests],
+  );
+
+  const updateDriverChangeRequest = useCallback((id, status) => {
+    setDriverChangeRequests((previousRequests) =>
+      previousRequests.map((request) =>
+        String(request.id) === String(id) ? { ...request, status } : request,
+      ),
+    );
   }, []);
 
   const value = useMemo(
@@ -50,19 +72,25 @@ export function ParentProvider({ children }) {
       childrenList,
       absenceRequests,
       driverChangeRequests,
+      addChild,
       getChildById,
       updateChildStatus,
       addAbsenceRequest,
       addDriverChangeRequest,
+      getDriverChangeRequests,
+      updateDriverChangeRequest,
     }),
     [
       childrenList,
       absenceRequests,
       driverChangeRequests,
+      addChild,
       getChildById,
       updateChildStatus,
       addAbsenceRequest,
       addDriverChangeRequest,
+      getDriverChangeRequests,
+      updateDriverChangeRequest,
     ],
   );
 

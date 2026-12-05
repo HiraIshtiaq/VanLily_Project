@@ -1,21 +1,23 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
-    Alert,
-    Linking,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
-import useParent from "../../../hooks/useParent";
+import { useParent } from "../../../hooks/useParent";
 
 export default function ChangeDriver() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { user } = useContext(AuthContext);
 
   const { getChildById, addDriverChangeRequest } = useParent();
 
@@ -57,7 +59,17 @@ export default function ChangeDriver() {
     addDriverChangeRequest({
       childId: child.id,
       childName: child.name,
+      className: child.className,
       school: child.school,
+
+      parentName: user?.name,
+      parentPhone: user?.phone,
+      parentEmail: user?.email,
+
+      homeAddress: child.homeAddress,
+      pickupLocation: child.pickupLocation,
+      instructions: child.instructions,
+
       currentDriver: child.driver,
       newDriverId: selectedDriver.id,
       newDriver: selectedDriver.name,

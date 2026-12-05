@@ -15,6 +15,9 @@ export const parentChildren = [
     pickupTime: "7:45 AM",
     arrivalTime: "8:15 AM",
     lastUpdated: "7:40 AM",
+    homeAddress: "House 123, Johar Town, Lahore",
+    pickupLocation: "Main Gate",
+    instructions: "Please call before arrival",
   },
   {
     id: "2",
@@ -32,5 +35,8 @@ export const parentChildren = [
     pickupTime: "8:00 AM",
     arrivalTime: "8:30 AM",
     lastUpdated: "7:55 AM",
+    homeAddress: "House 123, Johar Town, Lahore",
+    pickupLocation: "Main Gate",
+    instructions: "Please call before arrival",
   },
 ];

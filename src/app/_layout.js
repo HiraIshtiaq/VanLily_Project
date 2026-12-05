@@ -1,18 +1,23 @@
 import { Stack } from "expo-router";
 import { AuthProvider } from "../context/AuthContext";
+import { DriverProvider } from "../context/DriverContext";
+import { ParentProvider } from "../context/ParentContext";
 import { TransportProvider } from "../context/TransportContext";
-
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <TransportProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="parent" />
-          <Stack.Screen name="driver" />
-        </Stack>
-      </TransportProvider>
+      <ParentProvider>
+        <DriverProvider>
+          <TransportProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="parent" />
+              <Stack.Screen name="driver" />
+            </Stack>
+          </TransportProvider>
+        </DriverProvider>
+      </ParentProvider>
     </AuthProvider>
   );
 }

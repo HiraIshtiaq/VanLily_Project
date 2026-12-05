@@ -2,15 +2,15 @@ import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { availableDrivers } from "../../../data/drivers";
-import useParent from "../../../hooks/useParent";
+import { useParent } from "../../../hooks/useParent";
 
 export default function FindDrivers() {
   const router = useRouter();
