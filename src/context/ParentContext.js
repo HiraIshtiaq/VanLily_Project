@@ -6,6 +6,7 @@ export const ParentContext = createContext();
 export function ParentProvider({ children }) {
   const [childrenList, setChildrenList] = useState(parentChildren);
   const [absenceRequests, setAbsenceRequests] = useState([]);
+  const [driverChangeRequests, setDriverChangeRequests] = useState([]);
 
   const getChildById = useCallback(
     (id) => {
@@ -33,20 +34,35 @@ export function ParentProvider({ children }) {
     ]);
   }, []);
 
+  const addDriverChangeRequest = useCallback((request) => {
+    setDriverChangeRequests((previousRequests) => [
+      {
+        id: Date.now().toString(),
+        ...request,
+        status: "Pending",
+      },
+      ...previousRequests,
+    ]);
+  }, []);
+
   const value = useMemo(
     () => ({
       childrenList,
       absenceRequests,
+      driverChangeRequests,
       getChildById,
       updateChildStatus,
       addAbsenceRequest,
+      addDriverChangeRequest,
     }),
     [
       childrenList,
       absenceRequests,
+      driverChangeRequests,
       getChildById,
       updateChildStatus,
       addAbsenceRequest,
+      addDriverChangeRequest,
     ],
   );
 

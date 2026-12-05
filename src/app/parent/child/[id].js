@@ -204,7 +204,13 @@ export default function ChildDetails() {
         <Text style={styles.absenceButtonText}>Report Absence</Text>
       </Pressable>
 
-      <View style={{ height: 30 }} />
+      <Pressable
+        style={styles.changeDriverButton}
+        onPress={() => router.push(`/parent/change-driver/${child.id}`)}
+      >
+        <FontAwesome name="exchange" size={16} color="#493B32" />
+        <Text style={styles.changeDriverText}>Change Driver</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -388,5 +394,22 @@ const styles = StyleSheet.create({
   backText: {
     color: "#74836A",
     marginTop: 15,
+  },
+
+  changeDriverButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#74836A",
+    marginTop: 12,
+  },
+  changeDriverText: {
+    color: "#493B32",
+    fontWeight: "bold",
+    fontSize: 14,
   },
 });

@@ -35,6 +35,24 @@ export default function ParentDashboard() {
           <FontAwesome name="bell-o" size={20} color="#493B32" />
         </Pressable>
       </View>
+      {/* //Added new */}
+      <View>
+        <Pressable
+          style={styles.actionButton}
+          onPress={() => router.push("/parent/find-drivers")}
+        >
+          <FontAwesome name="search" size={17} color="#493B32" />
+          <Text style={styles.actionText}>Find Drivers</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.actionButton}
+          onPress={() => router.push("/parent/requests")}
+        >
+          <FontAwesome name="file-text-o" size={17} color="#493B32" />
+          <Text style={styles.actionText}>My Requests</Text>
+        </Pressable>
+      </View>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Your Children</Text>
         <Text style={styles.childCount}>
@@ -125,14 +143,12 @@ export default function ParentDashboard() {
           </Pressable>
         );
       })}
-
       {childrenList.length === 0 && (
         <View style={styles.emptyBox}>
           <FontAwesome name="users" size={30} color="#79695B" />
           <Text style={styles.emptyText}>No children added yet.</Text>
         </View>
       )}
-
       <View style={styles.bottomSpace} />
     </ScrollView>
   );
@@ -323,5 +339,20 @@ const styles = StyleSheet.create({
   },
   bottomSpace: {
     height: 30,
+  },
+
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#EEF1E9",
+    borderRadius: 10,
+    padding: 14,
+    marginTop: 10,
+  },
+  actionText: {
+    color: "#493B32",
+    fontSize: 14,
+    fontWeight: "bold",
   },
 });
