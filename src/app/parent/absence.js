@@ -10,12 +10,15 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { availableDrivers } from "../../data/drivers";
+import { useNotifications } from "../../hooks/useNotifications";
 import { useParent } from "../../hooks/useParent";
 
 export default function AbsenceScreen() {
   const router = useRouter();
   const { childId } = useLocalSearchParams();
   const { childrenList, addAbsenceRequest } = useParent();
+  const { addNotification } = useNotifications();
 
   const [selectedChild, setSelectedChild] = useState(
     childId ? String(childId) : "",
@@ -29,21 +32,53 @@ export default function AbsenceScreen() {
       return;
     }
 
-    const child = childrenList.find((item) => item.id === selectedChild);
+    const child = childrenList.find(
+      (item) => String(item.id) === String(selectedChild),
+    );
+
+    if (!child) {
+      Alert.alert("Child Not Found", "Please select a valid child.");
+      return;
+    }
+
+    const driver = availableDrivers.find(
+      (item) =>
+        item.phone === child.driverPhone ||
+        item.phone === child.phone ||
+        item.name === child.driverName ||
+        item.name === child.driver,
+    );
 
     addAbsenceRequest({
-      childId: selectedChild,
+      childId: String(child.id),
       childName: child.name,
       date: date.trim(),
       reason: reason.trim(),
     });
 
-    Alert.alert("Request Submitted", "Your absence request is pending.", [
-      {
-        text: "OK",
-        onPress: () => router.back(),
-      },
-    ]);
+    if (driver) {
+      addNotification({
+        title: "Absence Reported",
+        message: `${child.name} will be absent on ${date.trim()}. Reason: ${reason.trim()}`,
+        type: "absence",
+        recipientRole: "driver",
+        recipientPhone: driver.phone,
+        relatedId: child.id,
+      });
+    }
+
+    Alert.alert(
+      "Request Submitted",
+      driver
+        ? "Your absence request has been submitted and the assigned driver has been notified."
+        : "Your absence request has been submitted, but the assigned driver could not be identified.",
+      [
+        {
+          text: "OK",
+          onPress: () => router.back(),
+        },
+      ],
+    );
   }
 
   return (
@@ -74,9 +109,9 @@ export default function AbsenceScreen() {
             key={child.id}
             style={[
               styles.childOption,
-              selectedChild === child.id && styles.selectedOption,
+              selectedChild === String(child.id) && styles.selectedOption,
             ]}
-            onPress={() => setSelectedChild(child.id)}
+            onPress={() => setSelectedChild(String(child.id))}
           >
             <View style={styles.childOptionInfo}>
               <FontAwesome name="user-circle" size={22} color="#74836A" />
@@ -87,7 +122,9 @@ export default function AbsenceScreen() {
             </View>
 
             <FontAwesome
-              name={selectedChild === child.id ? "check-circle" : "circle-o"}
+              name={
+                selectedChild === String(child.id) ? "check-circle" : "circle-o"
+              }
               size={20}
               color="#74836A"
             />
@@ -230,17 +267,5 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "bold",
-  },
-  note: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 18,
-    paddingHorizontal: 5,
-  },
-  noteText: {
-    fontSize: 11,
-    color: "#79695B",
-    marginLeft: 8,
-    flex: 1,
   },
 });

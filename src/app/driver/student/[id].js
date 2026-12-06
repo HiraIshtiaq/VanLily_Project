@@ -1,17 +1,28 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+    Alert,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
+import { useNotifications } from "../../../hooks/useNotifications";
+import { useParent } from "../../../hooks/useParent";
 
 export default function StudentDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { user } = useContext(AuthContext);
   const { students } = useDriver();
+  const { addNotification } = useNotifications();
+  const { updateChildStatus } = useParent();
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
 
@@ -28,16 +39,44 @@ export default function StudentDetails() {
     : [];
 
   const allStudents = [
-    ...defaultStudents,
-    ...contextStudents.filter(
-      (student) =>
-        !defaultStudents.some(
-          (child) => String(child.id) === String(student.id),
+    ...defaultStudents.filter(
+      (child) =>
+        !contextStudents.some(
+          (student) => String(student.id) === String(child.id),
         ),
     ),
+    ...contextStudents,
   ];
 
   const student = allStudents.find((item) => String(item.id) === String(id));
+
+  function updateJourney(status, title, message) {
+    if (!student) return;
+
+    if (!student.parentEmail) {
+      Alert.alert(
+        "Parent Account Not Linked",
+        "This student's parent email is not linked yet. Please link the parent account before sending journey notifications.",
+      );
+      return;
+    }
+
+    updateChildStatus(student.id, status);
+
+    addNotification({
+      title,
+      message,
+      type: "journey",
+      recipientRole: "parent",
+      recipientEmail: student.parentEmail,
+      relatedId: student.id,
+    });
+
+    Alert.alert(
+      "Status Updated",
+      `${student.name}'s parent has been notified.`,
+    );
+  }
 
   if (!student) {
     return (
@@ -96,6 +135,66 @@ export default function StudentDetails() {
         <View style={styles.statusBadge}>
           <Text style={styles.statusText}>{student.status || "Assigned"}</Text>
         </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>Journey Updates</Text>
+
+      <View style={styles.journeyCard}>
+        <Pressable
+          style={styles.journeyButton}
+          onPress={() =>
+            updateJourney(
+              "Picked Up from Home",
+              "Picked Up from Home",
+              `${student.name} has been picked up from home.`,
+            )
+          }
+        >
+          <FontAwesome name="home" size={19} color="#FFFFFF" />
+          <Text style={styles.journeyButtonText}>Picked Up from Home</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.journeyButton}
+          onPress={() =>
+            updateJourney(
+              "Arrived at School",
+              "Arrived at School",
+              `${student.name} has arrived safely at school.`,
+            )
+          }
+        >
+          <FontAwesome name="graduation-cap" size={19} color="#FFFFFF" />
+          <Text style={styles.journeyButtonText}>Arrived at School</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.journeyButton}
+          onPress={() =>
+            updateJourney(
+              "Picked Up from School",
+              "Picked Up from School",
+              `${student.name} has been picked up from school.`,
+            )
+          }
+        >
+          <FontAwesome name="bus" size={19} color="#FFFFFF" />
+          <Text style={styles.journeyButtonText}>Picked Up from School</Text>
+        </Pressable>
+
+        <Pressable
+          style={[styles.journeyButton, styles.homeButton]}
+          onPress={() =>
+            updateJourney(
+              "Arrived Home",
+              "Arrived Home",
+              `${student.name} has arrived home safely.`,
+            )
+          }
+        >
+          <FontAwesome name="check-circle" size={19} color="#FFFFFF" />
+          <Text style={styles.journeyButtonText}>Arrived Home</Text>
+        </Pressable>
       </View>
 
       <Text style={styles.sectionTitle}>Student Information</Text>
@@ -182,6 +281,33 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "bold",
     marginBottom: 12,
+  },
+  journeyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E8D9C5",
+    padding: 14,
+    marginBottom: 25,
+  },
+  journeyButton: {
+    backgroundColor: "#74836A",
+    borderRadius: 10,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginBottom: 10,
+  },
+  homeButton: {
+    backgroundColor: "#493B32",
+    marginBottom: 0,
+  },
+  journeyButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "bold",
   },
   detailsCard: {
     backgroundColor: "#FFFFFF",

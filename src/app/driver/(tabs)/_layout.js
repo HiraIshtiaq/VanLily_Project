@@ -28,6 +28,16 @@ export default function DriverTabsLayout() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="notification"
+        options={{
+          title: "Notifications",
+          tabBarIcon: ({ color, size }) => (
+            <FontAwesome name="bell" color={color} size={size} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="profile"
         options={{

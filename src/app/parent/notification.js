@@ -1,82 +1,120 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-
-const notifications = [
-  {
-    id: "1",
-    title: "Van Approaching",
-    message: "Ayesha's van is approximately 5 minutes away from home.",
-    time: "7:40 AM",
-    icon: "bus",
-    color: "#74836A",
-  },
-  {
-    id: "2",
-    title: "Pickup Completed",
-    message: "Ali has been picked up by his assigned driver.",
-    time: "7:35 AM",
-    icon: "check-circle",
-    color: "#74836A",
-  },
-  {
-    id: "3",
-    title: "School Arrival",
-    message: "Ayesha has arrived at The City School.",
-    time: "Yesterday",
-    icon: "graduation-cap",
-    color: "#74836A",
-  },
-  {
-    id: "4",
-    title: "Fee Reminder",
-    message: "Monthly van fee payment is due soon.",
-    time: "Yesterday",
-    icon: "bell",
-    color: "#C18B45",
-  },
-];
+import { AuthContext } from "../../context/AuthContext";
+import { useNotifications } from "../../hooks/useNotifications";
 
 export default function ParentNotifications() {
-  const router = useRouter();
+  const { user } = useContext(AuthContext);
+
+  const { getUserNotifications, markAsRead, markAllAsRead } =
+    useNotifications();
+
+  const notifications = getUserNotifications("parent", user?.email);
+
+  const unreadCount = notifications.filter(
+    (notification) => !notification.isRead,
+  ).length;
+
+  function getIcon(type) {
+    if (type === "journey") return "bus";
+    if (type === "service") return "exclamation-circle";
+    if (type === "absence") return "calendar-times-o";
+    return "bell";
+  }
+
+  function formatTime(date) {
+    return new Date(date).toLocaleString([], {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="angle-left" size={25} color="#493B32" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={{ width: 25 }} />
+        <View>
+          <Text style={styles.heading}>Notifications</Text>
+          <Text style={styles.subtitle}>
+            Updates about your child's transport.
+          </Text>
+        </View>
+
+        <View style={styles.headerIcon}>
+          <FontAwesome name="bell" size={23} color="#74836A" />
+        </View>
       </View>
 
-      <Text style={styles.subtitle}>
-        Updates about your children's van journeys
-      </Text>
+      <View style={styles.summaryCard}>
+        <View>
+          <Text style={styles.summaryTitle}>Your Notifications</Text>
+          <Text style={styles.summarySubtitle}>
+            {notifications.length} total notifications
+          </Text>
+        </View>
 
-      {notifications.map((item) => (
-        <View key={item.id} style={styles.notificationCard}>
-          <View
+        <View style={styles.countBadge}>
+          <Text style={styles.countText}>{unreadCount}</Text>
+        </View>
+      </View>
+
+      {unreadCount > 0 && (
+        <Pressable
+          style={styles.markAllButton}
+          onPress={() => markAllAsRead("parent", user?.email)}
+        >
+          <FontAwesome name="check-double" size={14} color="#74836A" />
+          <Text style={styles.markAllText}>Mark all as read</Text>
+        </Pressable>
+      )}
+
+      {notifications.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <FontAwesome name="bell-o" size={35} color="#74836A" />
+          <Text style={styles.emptyTitle}>No Notifications Yet</Text>
+          <Text style={styles.emptyText}>
+            Your child's pickup, arrival and transport updates will appear here.
+          </Text>
+        </View>
+      ) : (
+        notifications.map((notification) => (
+          <Pressable
+            key={notification.id}
             style={[
-              styles.iconContainer,
-              { backgroundColor: item.color + "20" },
+              styles.notificationCard,
+              !notification.isRead && styles.unreadCard,
             ]}
+            onPress={() => markAsRead(notification.id)}
           >
-            <FontAwesome name={item.icon} size={19} color={item.color} />
-          </View>
-
-          <View style={styles.notificationContent}>
-            <View style={styles.titleRow}>
-              <Text style={styles.notificationTitle}>{item.title}</Text>
-              <Text style={styles.time}>{item.time}</Text>
+            <View style={styles.notificationIcon}>
+              <FontAwesome
+                name={getIcon(notification.type)}
+                size={20}
+                color="#74836A"
+              />
             </View>
 
-            <Text style={styles.message}>{item.message}</Text>
-          </View>
-        </View>
-      ))}
+            <View style={styles.notificationInfo}>
+              <View style={styles.titleRow}>
+                <Text style={styles.notificationTitle}>
+                  {notification.title}
+                </Text>
 
-      <View style={styles.bottomSpace} />
+                {!notification.isRead && <View style={styles.unreadDot} />}
+              </View>
+
+              <Text style={styles.message}>{notification.message}</Text>
+              <Text style={styles.time}>
+                {formatTime(notification.createdAt)}
+              </Text>
+            </View>
+          </Pressable>
+        ))
+      )}
+
+      <View style={{ height: 30 }} />
     </ScrollView>
   );
 }
@@ -91,60 +129,148 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 50,
-    paddingBottom: 20,
+    paddingTop: 55,
+    paddingBottom: 25,
   },
-  headerTitle: {
-    fontSize: 19,
+  heading: {
+    fontSize: 24,
     fontWeight: "bold",
     color: "#493B32",
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#79695B",
-    marginBottom: 20,
+    marginTop: 6,
+  },
+  headerIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 25,
+    backgroundColor: "#EEF1E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#E8D9C5",
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 15,
+  },
+  summaryTitle: {
+    fontSize: 15,
+    fontWeight: "bold",
+    color: "#493B32",
+  },
+  summarySubtitle: {
+    fontSize: 12,
+    color: "#79695B",
+    marginTop: 5,
+  },
+  countBadge: {
+    width: 35,
+    height: 35,
+    borderRadius: 18,
+    backgroundColor: "#EEF1E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: {
+    fontSize: 15,
+    fontWeight: "bold",
+    color: "#74836A",
+  },
+  markAllButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    marginBottom: 15,
+    gap: 7,
+  },
+  markAllText: {
+    color: "#74836A",
+    fontSize: 12,
+    fontWeight: "600",
   },
   notificationCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    borderRadius: 13,
     borderWidth: 1,
     borderColor: "#E8D9C5",
     padding: 15,
     flexDirection: "row",
+    alignItems: "flex-start",
     marginBottom: 12,
   },
-  iconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
+  unreadCard: {
+    borderColor: "#74836A",
+    backgroundColor: "#FBFCF9",
   },
-  notificationContent: {
+  notificationIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 12,
+    backgroundColor: "#EEF1E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notificationInfo: {
     flex: 1,
     marginLeft: 12,
   },
   titleRow: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    flexWrap: "wrap",
   },
   notificationTitle: {
-    fontSize: 13,
-    fontWeight: "bold",
     color: "#493B32",
+    fontSize: 14,
+    fontWeight: "bold",
+    flex: 1,
   },
-  time: {
-    fontSize: 10,
-    color: "#79695B",
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 5,
+    backgroundColor: "#74836A",
+    marginLeft: 8,
   },
   message: {
-    fontSize: 12,
     color: "#79695B",
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 19,
     marginTop: 6,
   },
-  bottomSpace: {
-    height: 30,
+  time: {
+    color: "#A39485",
+    fontSize: 10,
+    marginTop: 9,
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E8D9C5",
+    padding: 30,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  emptyTitle: {
+    color: "#493B32",
+    fontSize: 17,
+    fontWeight: "bold",
+    marginTop: 15,
+  },
+  emptyText: {
+    color: "#79695B",
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 19,
+    marginTop: 7,
   },
 });
