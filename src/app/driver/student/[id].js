@@ -1,124 +1,118 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AuthContext } from "../../../context/AuthContext";
+import { availableDrivers } from "../../../data/drivers";
+import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 
 export default function StudentDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const { user } = useContext(AuthContext);
   const { students } = useDriver();
 
-  const student = students.find((item) => String(item.id) === String(id));
+  const driver = availableDrivers.find((item) => item.phone === user?.phone);
+
+  const defaultStudents = driver
+    ? parentChildren.filter(
+        (child) => child.phone === driver.phone || child.driver === driver.name,
+      )
+    : [];
+
+  const contextStudents = driver
+    ? students.filter(
+        (student) => String(student.driverId) === String(driver.id),
+      )
+    : [];
+
+  const allStudents = [
+    ...defaultStudents,
+    ...contextStudents.filter(
+      (student) =>
+        !defaultStudents.some(
+          (child) => String(child.id) === String(student.id),
+        ),
+    ),
+  ];
+
+  const student = allStudents.find((item) => String(item.id) === String(id));
 
   if (!student) {
     return (
-      <View style={styles.center}>
-        <FontAwesome name="user-times" size={45} color="#74836A" />
-        <Text style={styles.emptyTitle}>Student Not Found</Text>
+      <View style={styles.container}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.buttonText}>Go Back</Text>
+          <FontAwesome name="arrow-left" size={20} color="#493B32" />
         </Pressable>
+
+        <View style={styles.empty}>
+          <FontAwesome name="exclamation-circle" size={40} color="#74836A" />
+          <Text style={styles.emptyTitle}>Student Not Found</Text>
+          <Text style={styles.emptyText}>
+            This student could not be found in your assigned students.
+          </Text>
+          <Pressable style={styles.button} onPress={() => router.back()}>
+            <Text style={styles.buttonText}>Go Back</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
+  const details = [
+    { label: "Class", value: student.className },
+    { label: "School", value: student.school },
+    { label: "Van Number", value: student.van },
+    { label: "Driver", value: student.driverName || student.driver },
+    { label: "Driver Phone", value: student.driverPhone || student.phone },
+    { label: "Pickup Location", value: student.pickupLocation },
+    { label: "Pickup Time", value: student.pickupTime },
+    { label: "Arrival Time", value: student.arrivalTime },
+    { label: "Home Address", value: student.homeAddress },
+    { label: "Parent Instructions", value: student.instructions },
+  ];
+
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()}>
           <FontAwesome name="arrow-left" size={20} color="#493B32" />
         </Pressable>
+
         <Text style={styles.headerTitle}>Student Details</Text>
+
         <View style={{ width: 20 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <FontAwesome name="child" size={35} color="#74836A" />
-          </View>
-          <Text style={styles.name}>{student.name}</Text>
-          <Text style={styles.school}>{student.school}</Text>
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusText}>
-              {student.status || "Assigned"}
+      <View style={styles.profileCard}>
+        <View style={styles.studentIcon}>
+          <FontAwesome name="child" size={35} color="#74836A" />
+        </View>
+
+        <Text style={styles.studentName}>{student.name}</Text>
+        <Text style={styles.studentClass}>{student.className}</Text>
+
+        <View style={styles.statusBadge}>
+          <Text style={styles.statusText}>{student.status || "Assigned"}</Text>
+        </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>Student Information</Text>
+
+      <View style={styles.detailsCard}>
+        {details.map((item) => (
+          <View key={item.label} style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{item.label}</Text>
+            <Text style={styles.detailValue}>
+              {item.value || "Not provided"}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Student Information</Text>
-          <Detail
-            icon="graduation-cap"
-            label="Class"
-            value={student.className}
-          />
-          <Detail icon="school" label="School" value={student.school} />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Parent Information</Text>
-          <Detail icon="user" label="Parent Name" value={student.parentName} />
-          <Detail
-            icon="phone"
-            label="Phone Number"
-            value={student.parentPhone}
-          />
-          <Detail icon="envelope" label="Email" value={student.parentEmail} />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Pickup Information</Text>
-          <Detail
-            icon="home"
-            label="Home Address"
-            value={student.homeAddress}
-          />
-          <Detail
-            icon="map-marker"
-            label="Pickup Location"
-            value={student.pickupLocation}
-          />
-          <Detail
-            icon="clock-o"
-            label="Pickup Time"
-            value={student.pickupTime}
-          />
-          <Detail
-            icon="clock-o"
-            label="Drop-off Time"
-            value={student.arrivalTime}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Transport Information</Text>
-          <Detail icon="bus" label="Van Number" value={student.van} />
-          <Detail icon="user" label="Driver Name" value={student.driver} />
-        </View>
-
-        {student.instructions ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Special Instructions</Text>
-            <Text style={styles.instruction}>{student.instructions}</Text>
-          </View>
-        ) : null}
-
-        <View style={{ height: 25 }} />
-      </ScrollView>
-    </View>
-  );
-}
-
-function Detail({ icon, label, value }) {
-  return (
-    <View style={styles.detailRow}>
-      <FontAwesome name={icon} size={16} color="#74836A" />
-      <View style={styles.detailInfo}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{value || "Not provided"}</Text>
+        ))}
       </View>
-    </View>
+
+      <View style={{ height: 30 }} />
+    </ScrollView>
   );
 }
 
@@ -133,108 +127,108 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingTop: 55,
-    paddingBottom: 20,
+    paddingBottom: 22,
   },
   headerTitle: {
     color: "#493B32",
     fontSize: 20,
     fontWeight: "bold",
   },
+  backButton: {
+    paddingTop: 55,
+  },
   profileCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#E8D9C5",
-    alignItems: "center",
     padding: 22,
-    marginBottom: 16,
+    alignItems: "center",
+    marginBottom: 25,
   },
-  avatar: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+  studentIcon: {
+    width: 75,
+    height: 75,
+    borderRadius: 40,
     backgroundColor: "#EEF1E9",
     alignItems: "center",
     justifyContent: "center",
   },
-  name: {
+  studentName: {
     color: "#493B32",
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: "bold",
-    marginTop: 12,
+    marginTop: 14,
   },
-  school: {
+  studentClass: {
     color: "#79695B",
     fontSize: 13,
     marginTop: 5,
   },
   statusBadge: {
     backgroundColor: "#EEF1E9",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
     borderRadius: 20,
-    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    marginTop: 13,
   },
   statusText: {
     color: "#74836A",
     fontSize: 12,
     fontWeight: "bold",
   },
-  card: {
+  sectionTitle: {
+    color: "#493B32",
+    fontSize: 17,
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+  detailsCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#E8D9C5",
-    padding: 16,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    color: "#493B32",
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 14,
+    paddingHorizontal: 16,
   },
   detailRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 15,
-    gap: 12,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0E8DD",
   },
-  detailInfo: {
-    flex: 1,
-  },
-  label: {
+  detailLabel: {
     color: "#79695B",
-    fontSize: 11,
+    fontSize: 12,
+    marginBottom: 5,
   },
-  value: {
+  detailValue: {
     color: "#493B32",
-    fontSize: 13,
-    fontWeight: "500",
-    marginTop: 4,
+    fontSize: 14,
+    fontWeight: "600",
   },
-  instruction: {
-    color: "#79695B",
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  center: {
+  empty: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 20,
   },
   emptyTitle: {
     color: "#493B32",
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "bold",
     marginTop: 15,
   },
-  backButton: {
+  emptyText: {
+    color: "#79695B",
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  button: {
     backgroundColor: "#74836A",
-    paddingHorizontal: 25,
-    paddingVertical: 12,
     borderRadius: 9,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
     marginTop: 18,
   },
   buttonText: {

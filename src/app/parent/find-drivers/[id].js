@@ -2,14 +2,14 @@ import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useState } from "react";
 import {
-    Alert,
-    Linking,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
@@ -20,7 +20,6 @@ export default function DriverDetails() {
     useLocalSearchParams();
 
   const router = useRouter();
-
   const { user } = useContext(AuthContext);
   const { addJoinRequest } = useTransport();
 
@@ -31,6 +30,7 @@ export default function DriverDetails() {
   const [homeAddress, setHomeAddress] = useState("");
   const [pickupLocation, setPickupLocation] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState("");
 
   if (!driver) {
     return (
@@ -49,25 +49,26 @@ export default function DriverDetails() {
       return;
     }
 
-    const childToSend = {
-      id: String(childId),
-      name: String(childName),
-      className: String(className),
-      school: String(school),
-    };
-
     if (
       !parentName.trim() ||
       !parentPhone.trim() ||
       !homeAddress.trim() ||
-      !pickupLocation.trim()
+      !pickupLocation.trim() ||
+      !monthlyFee.trim()
     ) {
       Alert.alert("Missing Information", "Please fill in all required fields.");
       return;
     }
 
+    const feeAmount = Number(monthlyFee);
+
+    if (!Number.isFinite(feeAmount) || feeAmount <= 0) {
+      Alert.alert("Invalid Fee", "Please enter a valid monthly fee.");
+      return;
+    }
+
     const schoolRoute = driver.schools.find(
-      (item) => item.name === childToSend.school,
+      (item) => item.name === String(school),
     );
 
     if (!schoolRoute) {
@@ -88,10 +89,10 @@ export default function DriverDetails() {
       driverName: driver.name,
       driverPhone: driver.phone,
       van: driver.van,
-      childId: childToSend.id,
-      childName: childToSend.name,
-      className: childToSend.className,
-      school: childToSend.school,
+      childId: String(childId),
+      childName: String(childName),
+      className: String(className),
+      school: String(school),
       isNewChild: isNewChild === "true",
       parentName: parentName.trim(),
       parentPhone: parentPhone.trim(),
@@ -101,11 +102,12 @@ export default function DriverDetails() {
       pickupTime: schoolRoute.pickupTime,
       dropTime: schoolRoute.dropTime,
       instructions: instructions.trim(),
+      monthlyFee: feeAmount,
     });
 
     Alert.alert(
       "Request Submitted",
-      "Your child's enrollment request has been sent to the driver.",
+      "Your transport request and proposed monthly fee have been sent to the driver.",
       [
         {
           text: "OK",
@@ -121,9 +123,7 @@ export default function DriverDetails() {
         <Pressable onPress={() => router.back()}>
           <FontAwesome name="arrow-left" size={20} color="#493B32" />
         </Pressable>
-
         <Text style={styles.headerTitle}>Driver Details</Text>
-
         <View style={{ width: 20 }} />
       </View>
 
@@ -134,10 +134,8 @@ export default function DriverDetails() {
           </View>
 
           <Text style={styles.driverName}>{driver.name}</Text>
-
           <Text style={styles.info}>Van: {driver.van}</Text>
           <Text style={styles.info}>{driver.phone}</Text>
-
           <Text style={styles.info}>
             {driver.availableSeats} seats available
           </Text>
@@ -180,7 +178,6 @@ export default function DriverDetails() {
         <Text style={styles.heading}>Parent Details</Text>
 
         <Text style={styles.label}>Parent Name *</Text>
-
         <TextInput
           style={styles.input}
           placeholder="Enter parent name"
@@ -189,7 +186,6 @@ export default function DriverDetails() {
         />
 
         <Text style={styles.label}>Parent Phone *</Text>
-
         <TextInput
           style={styles.input}
           placeholder="03XXXXXXXXX"
@@ -199,7 +195,6 @@ export default function DriverDetails() {
         />
 
         <Text style={styles.label}>Complete Home Address *</Text>
-
         <TextInput
           style={styles.input}
           placeholder="Enter home address"
@@ -208,7 +203,6 @@ export default function DriverDetails() {
         />
 
         <Text style={styles.label}>Pickup Location *</Text>
-
         <TextInput
           style={styles.input}
           placeholder="Enter pickup point"
@@ -216,8 +210,19 @@ export default function DriverDetails() {
           onChangeText={setPickupLocation}
         />
 
-        <Text style={styles.label}>Additional Instructions</Text>
+        <Text style={styles.label}>Monthly Transport Fee (Rs.) *</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter proposed monthly fee"
+          keyboardType="numeric"
+          value={monthlyFee}
+          onChangeText={setMonthlyFee}
+        />
+        <Text style={styles.helperText}>
+          This fee will be sent to the driver for approval.
+        </Text>
 
+        <Text style={styles.label}>Additional Instructions</Text>
         <TextInput
           style={[styles.input, styles.multiline]}
           placeholder="Any important information for the driver"
@@ -233,10 +238,9 @@ export default function DriverDetails() {
 
         <View style={styles.privacyNote}>
           <FontAwesome name="lock" size={15} color="#74836A" />
-
           <Text style={styles.privacyText}>
-            Your child's details will be included in this request to the
-            selected driver.
+            Your child's details and proposed fee will be included in this
+            request to the selected driver.
           </Text>
         </View>
       </ScrollView>
@@ -340,6 +344,11 @@ const styles = StyleSheet.create({
     padding: 13,
     color: "#493B32",
     fontSize: 14,
+  },
+  helperText: {
+    color: "#79695B",
+    fontSize: 11,
+    marginTop: 6,
   },
   multiline: {
     minHeight: 90,

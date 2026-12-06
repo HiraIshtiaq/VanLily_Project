@@ -12,14 +12,15 @@ import {
 import { AuthContext } from "../../context/AuthContext";
 import { availableDrivers } from "../../data/drivers";
 import { useDriver } from "../../hooks/useDriver";
+import { useFee } from "../../hooks/useFee";
 import { useParent } from "../../hooks/useParent";
 import { useTransport } from "../../hooks/useTransport";
 
 export default function DriverRequests() {
   const router = useRouter();
   const { user } = useContext(AuthContext);
-
   const { addStudent } = useDriver();
+  const { createUnpaidFee } = useFee();
 
   const {
     addChild,
@@ -36,6 +37,21 @@ export default function DriverRequests() {
   const changeRequests = driver ? getDriverChangeRequests(driver.id) : [];
 
   function acceptStudentRequest(request) {
+    const amount = Number(request.monthlyFee);
+
+    if (!amount || amount <= 0) {
+      Alert.alert(
+        "Fee Missing",
+        "This request does not have a valid monthly fee. Ask the parent to submit a new request with a fee.",
+      );
+      return;
+    }
+
+    const month = new Date().toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+
     const student = {
       id: String(request.childId),
       childId: String(request.childId),
@@ -44,7 +60,9 @@ export default function DriverRequests() {
       school: request.school,
       driverId: driver.id,
       driver: driver.name,
+      driverName: driver.name,
       phone: driver.phone,
+      driverPhone: driver.phone,
       van: driver.van,
       status: "Assigned",
       parentName: request.parentName,
@@ -64,11 +82,23 @@ export default function DriverRequests() {
 
     addStudent(student);
     addChild(student);
+
+    createUnpaidFee({
+      childId: String(request.childId),
+      childName: request.childName,
+      school: request.school,
+      month,
+      amount,
+      dueDate: `10 ${month}`,
+      driverName: driver.name,
+      driverPhone: driver.phone,
+    });
+
     updateJoinRequest(request.id, "Accepted");
 
     Alert.alert(
       "Request Accepted",
-      `${request.childName} has been added to your student list.`,
+      `${request.childName} has been added to your student list. Monthly fee: Rs. ${amount.toLocaleString("en-PK")}.`,
     );
   }
 
@@ -102,18 +132,17 @@ export default function DriverRequests() {
       name: request.childName,
       className: request.className || child.className,
       school: request.school || child.school,
-
       parentName: request.parentName || child.parentName,
       parentPhone: request.parentPhone || child.parentPhone,
       parentEmail: request.parentEmail || child.parentEmail,
-
       homeAddress: request.homeAddress || child.homeAddress,
       pickupLocation: request.pickupLocation || child.pickupLocation,
       instructions: request.instructions || child.instructions,
-
       driverId: driver.id,
       driver: driver.name,
+      driverName: driver.name,
       phone: driver.phone,
+      driverPhone: driver.phone,
       van: driver.van,
       pickupTime: request.pickupTime,
       arrivalTime: request.dropTime,
@@ -179,9 +208,7 @@ export default function DriverRequests() {
         <Pressable onPress={() => router.back()}>
           <FontAwesome name="arrow-left" size={20} color="#493B32" />
         </Pressable>
-
         <Text style={styles.headerTitle}>Student Requests</Text>
-
         <View style={{ width: 20 }} />
       </View>
 
@@ -256,7 +283,15 @@ export default function DriverRequests() {
                 </Text>
                 <Text style={styles.detail}>School: {request.school}</Text>
 
-                {isChangeRequest ? (
+                {!isChangeRequest ? (
+                  <View style={styles.feeBox}>
+                    <Text style={styles.feeLabel}>Proposed Monthly Fee</Text>
+                    <Text style={styles.feeAmount}>
+                      Rs.{" "}
+                      {Number(request.monthlyFee || 0).toLocaleString("en-PK")}
+                    </Text>
+                  </View>
+                ) : (
                   <>
                     <View style={styles.divider} />
                     <Text style={styles.sectionTitle}>
@@ -275,69 +310,42 @@ export default function DriverRequests() {
                     <Text style={styles.detail}>
                       Drop-off Time: {request.dropTime}
                     </Text>
-
-                    <View style={styles.divider} />
-                    <Text style={styles.sectionTitle}>Parent Details</Text>
-                    <Text style={styles.detail}>
-                      Name: {request.parentName || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Phone: {request.parentPhone || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Email: {request.parentEmail || "Not provided"}
-                    </Text>
-
-                    <View style={styles.divider} />
-                    <Text style={styles.sectionTitle}>Pickup Details</Text>
-                    <Text style={styles.detail}>
-                      Home Address: {request.homeAddress || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Pickup Location:{" "}
-                      {request.pickupLocation || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Instructions: {request.instructions || "None"}
-                    </Text>
                   </>
-                ) : (
-                  <>
-                    <View style={styles.divider} />
-                    <Text style={styles.sectionTitle}>Parent Details</Text>
-                    <Text style={styles.detail}>
-                      Name: {request.parentName || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Phone: {request.parentPhone || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Email: {request.parentEmail || "Not provided"}
-                    </Text>
+                )}
 
-                    <View style={styles.divider} />
-                    <Text style={styles.sectionTitle}>Pickup Details</Text>
-                    <Text style={styles.detail}>
-                      Home Address: {request.homeAddress || "Not provided"}
-                    </Text>
-                    <Text style={styles.detail}>
-                      Pickup Location:{" "}
-                      {request.pickupLocation || "Not provided"}
-                    </Text>
+                <View style={styles.divider} />
+                <Text style={styles.sectionTitle}>Parent Details</Text>
+                <Text style={styles.detail}>
+                  Name: {request.parentName || "Not provided"}
+                </Text>
+                <Text style={styles.detail}>
+                  Phone: {request.parentPhone || "Not provided"}
+                </Text>
+                <Text style={styles.detail}>
+                  Email: {request.parentEmail || "Not provided"}
+                </Text>
+
+                <View style={styles.divider} />
+                <Text style={styles.sectionTitle}>Pickup Details</Text>
+                <Text style={styles.detail}>
+                  Home Address: {request.homeAddress || "Not provided"}
+                </Text>
+                <Text style={styles.detail}>
+                  Pickup Location: {request.pickupLocation || "Not provided"}
+                </Text>
+                {!isChangeRequest ? (
+                  <>
                     <Text style={styles.detail}>
                       Pickup Time: {request.pickupTime || "Not provided"}
                     </Text>
                     <Text style={styles.detail}>
                       Drop-off Time: {request.dropTime || "Not provided"}
                     </Text>
-
-                    {request.instructions ? (
-                      <Text style={styles.detail}>
-                        Instructions: {request.instructions}
-                      </Text>
-                    ) : null}
                   </>
-                )}
+                ) : null}
+                <Text style={styles.detail}>
+                  Instructions: {request.instructions || "None"}
+                </Text>
 
                 {request.status === "Pending" ? (
                   <View style={styles.actionRow}>
@@ -512,6 +520,22 @@ const styles = StyleSheet.create({
     color: "#79695B",
     fontSize: 13,
     marginTop: 6,
+  },
+  feeBox: {
+    backgroundColor: "#EEF1E9",
+    borderRadius: 10,
+    padding: 13,
+    marginTop: 13,
+  },
+  feeLabel: {
+    color: "#79695B",
+    fontSize: 12,
+  },
+  feeAmount: {
+    color: "#493B32",
+    fontSize: 19,
+    fontWeight: "bold",
+    marginTop: 5,
   },
   actionRow: {
     flexDirection: "row",

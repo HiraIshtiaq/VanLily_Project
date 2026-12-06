@@ -4,6 +4,7 @@ import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AuthContext } from "../../context/AuthContext";
 import { availableDrivers } from "../../data/drivers";
+import { parentChildren } from "../../data/mockData";
 import { useDriver } from "../../hooks/useDriver";
 
 export default function DriverStudents() {
@@ -13,7 +14,23 @@ export default function DriverStudents() {
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
 
-  const students = driver ? getDriverStudents(driver.id) : [];
+  const contextStudents = driver ? getDriverStudents(driver.id) : [];
+
+  const defaultStudents = driver
+    ? parentChildren.filter(
+        (child) => child.phone === driver.phone || child.driver === driver.name,
+      )
+    : [];
+
+  const students = [
+    ...defaultStudents,
+    ...contextStudents.filter(
+      (student) =>
+        !defaultStudents.some(
+          (child) => String(child.id) === String(student.id),
+        ),
+    ),
+  ];
 
   return (
     <View style={styles.container}>
@@ -21,7 +38,9 @@ export default function DriverStudents() {
         <Pressable onPress={() => router.back()}>
           <FontAwesome name="arrow-left" size={20} color="#493B32" />
         </Pressable>
+
         <Text style={styles.title}>My Students</Text>
+
         <View style={{ width: 20 }} />
       </View>
 
@@ -36,6 +55,7 @@ export default function DriverStudents() {
               Students will appear here when you accept their transport
               requests.
             </Text>
+
             <Pressable
               style={styles.button}
               onPress={() => router.push("/driver/requests")}
@@ -69,6 +89,7 @@ export default function DriverStudents() {
             </Pressable>
           ))
         )}
+
         <View style={{ height: 25 }} />
       </ScrollView>
     </View>

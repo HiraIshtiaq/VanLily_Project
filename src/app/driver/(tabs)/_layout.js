@@ -19,7 +19,15 @@ export default function DriverTabsLayout() {
           ),
         }}
       />
-
+      <Tabs.Screen
+        name="fees"
+        options={{
+          title: "Fees",
+          tabBarIcon: ({ color, size }) => (
+            <FontAwesome name="money" color={color} size={size} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="profile"
         options={{

@@ -4,6 +4,7 @@ import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
+import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useParent } from "../../../hooks/useParent";
 import { useTransport } from "../../../hooks/useTransport";
@@ -17,7 +18,24 @@ export default function DriverHome() {
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
 
-  const students = driver ? getDriverStudents(driver.id) : [];
+  const contextStudents = driver ? getDriverStudents(driver.id) : [];
+
+  const defaultStudents = driver
+    ? parentChildren.filter(
+        (child) => child.phone === driver.phone || child.driver === driver.name,
+      )
+    : [];
+
+  const students = [
+    ...defaultStudents,
+    ...contextStudents.filter(
+      (student) =>
+        !defaultStudents.some(
+          (child) => String(child.id) === String(student.id),
+        ),
+    ),
+  ];
+
   const requests = driver ? getDriverRequests(driver.id) : [];
   const changeRequests = driver ? getDriverChangeRequests(driver.id) : [];
 
@@ -42,6 +60,7 @@ export default function DriverHome() {
           </Text>
           <Text style={styles.subtitle}>Here is your daily overview.</Text>
         </View>
+
         <View style={styles.profileIcon}>
           <FontAwesome name="user" size={25} color="#74836A" />
         </View>
@@ -52,11 +71,13 @@ export default function DriverHome() {
           <View style={styles.vanIcon}>
             <FontAwesome name="bus" size={25} color="#74836A" />
           </View>
+
           <View style={styles.vanInfo}>
             <Text style={styles.vanLabel}>Your Van</Text>
             <Text style={styles.vanName}>{driver.van}</Text>
             <Text style={styles.vanPhone}>{driver.phone}</Text>
           </View>
+
           <FontAwesome name="check-circle" size={21} color="#74836A" />
         </View>
       ) : (
@@ -98,12 +119,14 @@ export default function DriverHome() {
         <View style={styles.actionIcon}>
           <FontAwesome name="user-plus" size={21} color="#74836A" />
         </View>
+
         <View style={styles.actionInfo}>
           <Text style={styles.actionTitle}>Student Requests</Text>
           <Text style={styles.actionSubtitle}>
             Review and manage parent requests
           </Text>
         </View>
+
         <FontAwesome name="angle-right" size={22} color="#79695B" />
       </Pressable>
 
@@ -114,10 +137,12 @@ export default function DriverHome() {
         <View style={styles.actionIcon}>
           <FontAwesome name="users" size={21} color="#74836A" />
         </View>
+
         <View style={styles.actionInfo}>
           <Text style={styles.actionTitle}>My Students</Text>
           <Text style={styles.actionSubtitle}>View your assigned students</Text>
         </View>
+
         <FontAwesome name="angle-right" size={22} color="#79695B" />
       </Pressable>
 
