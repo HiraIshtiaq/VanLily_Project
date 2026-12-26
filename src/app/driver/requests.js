@@ -1,6 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useContext } from "react";
 import {
   Alert,
   Pressable,
@@ -10,8 +9,7 @@ import {
   View,
 } from "react-native";
 import Header from "../../components/Header";
-import { AuthContext } from "../../context/AuthContext";
-import { availableDrivers } from "../../data/drivers";
+import { findSchoolLink } from "../../lib/driverSchools";
 import { useDriver } from "../../hooks/useDriver";
 import { useFee } from "../../hooks/useFee";
 import { useParent } from "../../hooks/useParent";
@@ -20,25 +18,17 @@ import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function DriverRequests() {
   const router = useRouter();
-  const { user } = useContext(AuthContext);
-  const { addStudent } = useDriver();
+  const { driver, addStudent } = useDriver();
   const { createUnpaidFee } = useFee();
 
-  const {
-    addChild,
-    getChildById,
-    getDriverChangeRequests,
-    updateDriverChangeRequest,
-  } = useParent();
+  const { getDriverChangeRequests, updateDriverChangeRequest } = useParent();
 
   const { getDriverRequests, updateJoinRequest } = useTransport();
-
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
 
   const studentRequests = driver ? getDriverRequests(driver.id) : [];
   const changeRequests = driver ? getDriverChangeRequests(driver.id) : [];
 
-  function acceptStudentRequest(request) {
+  async function acceptStudentRequest(request) {
     const amount = Number(request.monthlyFee);
 
     if (!amount || amount <= 0) {
@@ -54,12 +44,15 @@ export default function DriverRequests() {
       year: "numeric",
     });
 
+    const schoolLink = await findSchoolLink(driver.id, request.school);
+
     const student = {
-      id: String(request.childId),
-      childId: String(request.childId),
+      id: String(request.childId || ""),
+      childId: String(request.childId || ""),
       name: request.childName,
       className: request.className,
       school: request.school,
+      schoolId: schoolLink?.school_id || null,
       driverId: driver.id,
       driver: driver.name,
       driverName: driver.name,
@@ -67,6 +60,7 @@ export default function DriverRequests() {
       driverPhone: driver.phone,
       van: driver.van,
       status: "Assigned",
+      parentId: request.parentId,
       parentName: request.parentName,
       parentPhone: request.parentPhone,
       parentEmail: request.parentEmail,
@@ -74,19 +68,20 @@ export default function DriverRequests() {
       pickupLocation: request.pickupLocation,
       pickupTime: request.pickupTime || "7:30 AM",
       arrivalTime: request.dropTime || "2:30 PM",
-      homeDistance: "1.2 km",
-      homeMinutes: "5 min",
-      schoolDistance: "2.5 km",
-      schoolMinutes: "10 min",
-      lastUpdated: "7:25 AM",
+      homeDistance: "",
+      homeMinutes: "",
+      schoolDistance: "",
+      schoolMinutes: "",
+      lastUpdated: "",
       instructions: request.instructions,
     };
 
-    addStudent(student);
-    addChild(student);
+    const savedStudent = await addStudent(student);
 
-    createUnpaidFee({
-      childId: String(request.childId),
+    await createUnpaidFee({
+      parentId: request.parentId,
+      childId: savedStudent.id,
+      driverId: driver.id,
       childName: request.childName,
       school: request.school,
       month,
@@ -96,7 +91,7 @@ export default function DriverRequests() {
       driverPhone: driver.phone,
     });
 
-    updateJoinRequest(request.id, "Accepted");
+    await updateJoinRequest(request.id, "Accepted");
 
     Alert.alert(
       "Request Accepted",
@@ -119,27 +114,26 @@ export default function DriverRequests() {
     );
   }
 
-  function acceptChangeRequest(request) {
-    const child = getChildById(request.childId);
-
-    if (!child) {
-      Alert.alert("Student Not Found", "This student could not be found.");
-      return;
-    }
+  async function acceptChangeRequest(request) {
+    // The request carries every field needed to reassign the child,
+    // so we don't need to read the child row first (the new driver
+    // may not be allowed to read it until the request is accepted).
+    const schoolLink = await findSchoolLink(driver.id, request.school);
 
     const updatedStudent = {
-      ...child,
       id: String(request.childId),
       childId: String(request.childId),
       name: request.childName,
-      className: request.className || child.className,
-      school: request.school || child.school,
-      parentName: request.parentName || child.parentName,
-      parentPhone: request.parentPhone || child.parentPhone,
-      parentEmail: request.parentEmail || child.parentEmail,
-      homeAddress: request.homeAddress || child.homeAddress,
-      pickupLocation: request.pickupLocation || child.pickupLocation,
-      instructions: request.instructions || child.instructions,
+      className: request.className,
+      school: request.school,
+      schoolId: schoolLink?.school_id || null,
+      parentId: request.parentId,
+      parentName: request.parentName,
+      parentPhone: request.parentPhone,
+      parentEmail: request.parentEmail,
+      homeAddress: request.homeAddress,
+      pickupLocation: request.pickupLocation,
+      instructions: request.instructions,
       driverId: driver.id,
       driver: driver.name,
       driverName: driver.name,
@@ -149,12 +143,14 @@ export default function DriverRequests() {
       pickupTime: request.pickupTime,
       arrivalTime: request.dropTime,
       status: "Assigned",
-      lastUpdated: "Updated",
+      lastUpdated: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
     };
 
-    addChild(updatedStudent);
-    addStudent(updatedStudent);
-    updateDriverChangeRequest(request.id, "Accepted");
+    await addStudent(updatedStudent);
+    await updateDriverChangeRequest(request.id, "Accepted");
 
     Alert.alert(
       "Request Accepted",

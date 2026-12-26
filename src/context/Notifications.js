@@ -1,148 +1,173 @@
-import { createContext, useCallback, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { supabase } from "../lib/supabase";
+import { AuthContext } from "./AuthContext";
 
 export const NotificationsContext = createContext(null);
 
-function normalizeEmail(email) {
-  return (email || "").trim().toLowerCase();
+function mapNotification(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    message: row.message,
+    type: row.type,
+    recipientRole: row.recipient_role,
+    recipientId: row.recipient_id,
+    recipientEmail: "",
+    recipientPhone: "",
+    relatedId: row.related_id,
+    createdAt: row.created_at,
+    isRead: row.is_read,
+  };
 }
 
-function normalizePhone(phone) {
-  return (phone || "").trim();
+async function resolveDriverProfileId(phone) {
+  if (!phone) return null;
+
+  const { data } = await supabase
+    .from("drivers")
+    .select("user_id")
+    .eq("phone", phone)
+    .maybeSingle();
+
+  return data?.user_id || null;
 }
 
 export function NotificationsProvider({ children }) {
+  const { user } = useContext(AuthContext);
   const [notifications, setNotifications] = useState([]);
 
-  const addNotification = useCallback((notification) => {
-    const recipientEmail = normalizeEmail(notification.recipientEmail);
-    const recipientPhone = normalizePhone(notification.recipientPhone);
+  const refresh = useCallback(async () => {
+    if (!user?.id) {
+      setNotifications([]);
+      return;
+    }
 
-    const newNotification = {
-      id: Date.now().toString() + Math.random().toString(36).slice(2),
-      title: notification.title,
-      message: notification.message,
-      type: notification.type || "general",
-      recipientRole: notification.recipientRole,
-      recipientEmail,
-      recipientPhone,
-      relatedId: notification.relatedId || "",
-      createdAt: new Date().toISOString(),
-      isRead: false,
-    };
+    // RLS returns only notifications this user may see:
+    // their own + parent-role broadcasts.
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-    setNotifications((previous) => {
-      const isDuplicate = previous.some(
-        (item) =>
-          !item.isRead &&
-          item.title === newNotification.title &&
-          item.message === newNotification.message &&
-          item.type === newNotification.type &&
-          item.recipientRole === newNotification.recipientRole &&
-          item.recipientEmail === newNotification.recipientEmail &&
-          item.recipientPhone === newNotification.recipientPhone &&
-          item.relatedId === newNotification.relatedId,
-      );
+    if (error) {
+      console.warn("Could not load notifications:", error.message);
+      setNotifications([]);
+      return;
+    }
 
-      if (isDuplicate) return previous;
+    setNotifications((data || []).map(mapNotification));
+  }, [user?.id]);
 
-      return [newNotification, ...previous];
-    });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refresh();
+  }, [refresh]);
+
+  const insertNotification = useCallback(async (row) => {
+    const { data, error } = await supabase
+      .from("notifications")
+      .insert(row)
+      .select()
+      .single();
+
+    if (error) {
+      console.warn("Could not save notification:", error.message);
+      return null;
+    }
+
+    const mapped = mapNotification(data);
+    setNotifications((previous) => [mapped, ...previous]);
+    return mapped;
   }, []);
+
+  const addNotification = useCallback(
+    async (notification) => {
+      const recipientRole = notification.recipientRole || "parent";
+
+      let recipientId = null;
+
+      if (recipientRole === "driver" && notification.recipientPhone) {
+        recipientId = await resolveDriverProfileId(
+          notification.recipientPhone,
+        );
+      }
+
+      await insertNotification({
+        recipient_id: recipientId,
+        recipient_role: recipientRole,
+        title: notification.title,
+        message: notification.message,
+        type: notification.type || "general",
+        related_id: notification.relatedId || "",
+        is_read: false,
+      });
+    },
+    [insertNotification],
+  );
 
   /**
    * Sends a notification to the parents of the given students.
-   * Students are linked to parent accounts through `parentEmail` /
-   * `parentPhone`. Each unique parent contact receives one notification.
-   * If none of the students have a linked parent account, the
-   * notification is broadcast to every parent user.
+   * Students carry `parentId` (the children.parent_id column), so each
+   * parent gets their own notification row. If no student has a linked
+   * parent, the notification is broadcast to every parent.
    * Returns the number of notifications created.
    */
   const notifyStudentsParents = useCallback(
-    (students, notification) => {
-      const contacts = new Map();
-      let hasStudents = false;
+    async (students, notification) => {
+      const parentIds = new Set();
 
       students.forEach((student) => {
-        if (!student) return;
-        hasStudents = true;
-
-        const email = normalizeEmail(student.parentEmail);
-        const phone = normalizePhone(student.parentPhone);
-
-        if (!email && !phone) return;
-
-        const key = email || `phone:${phone}`;
-        if (!contacts.has(key)) {
-          contacts.set(key, { email, phone });
+        if (student?.parentId) {
+          parentIds.add(student.parentId);
         }
       });
 
-      if (!hasStudents) return 0;
-
-      if (contacts.size === 0) {
-        addNotification({
-          ...notification,
-          recipientRole: "parent",
-          recipientEmail: "",
-          recipientPhone: "",
+      if (parentIds.size === 0) {
+        await insertNotification({
+          recipient_id: null,
+          recipient_role: "parent",
+          title: notification.title,
+          message: notification.message,
+          type: notification.type || "general",
+          related_id: notification.relatedId || "",
+          is_read: false,
         });
         return 1;
       }
 
-      contacts.forEach((contact) => {
-        addNotification({
-          ...notification,
-          recipientRole: "parent",
-          recipientEmail: contact.email,
-          recipientPhone: contact.phone,
+      for (const parentId of parentIds) {
+        await insertNotification({
+          recipient_id: parentId,
+          recipient_role: "parent",
+          title: notification.title,
+          message: notification.message,
+          type: notification.type || "general",
+          related_id: notification.relatedId || "",
+          is_read: false,
         });
-      });
+      }
 
-      return contacts.size;
+      return parentIds.size;
     },
-    [addNotification],
+    [insertNotification],
   );
 
   const getUserNotifications = useCallback(
-    (role, email, phone) => {
-      const normalizedEmail = normalizeEmail(email);
-      const normalizedPhone = normalizePhone(phone);
-
-      return notifications.filter((notification) => {
-        if (notification.recipientRole !== role) return false;
-
-        if (role === "parent") {
-          const emailMatch =
-            notification.recipientEmail !== "" &&
-            notification.recipientEmail === normalizedEmail;
-
-          const phoneMatch =
-            notification.recipientPhone !== "" &&
-            notification.recipientPhone === normalizedPhone;
-
-          // Notifications without a specific recipient are broadcast
-          // to every parent account.
-          const isBroadcast =
-            notification.recipientEmail === "" &&
-            notification.recipientPhone === "";
-
-          return emailMatch || phoneMatch || isBroadcast;
-        }
-
-        if (role === "driver") {
-          return (
-            notification.recipientPhone !== "" &&
-            notification.recipientPhone === normalizedPhone
-          );
-        }
-
-        return false;
-      });
-    },
+    (role) =>
+      notifications.filter(
+        (notification) => notification.recipientRole === role,
+      ),
     [notifications],
   );
 
-  const markAsRead = useCallback((id) => {
+  const markAsRead = useCallback(async (id) => {
     setNotifications((previous) =>
       previous.map((notification) =>
         notification.id === id
@@ -150,32 +175,47 @@ export function NotificationsProvider({ children }) {
           : notification,
       ),
     );
+
+    await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", id);
   }, []);
 
   const markAllAsRead = useCallback(
-    (role, email, phone) => {
-      const userNotifications = getUserNotifications(role, email, phone);
-      const userNotificationIds = userNotifications.map(
-        (notification) => notification.id,
-      );
+    async (role) => {
+      const unreadIds = notifications
+        .filter(
+          (notification) =>
+            notification.recipientRole === role && !notification.isRead,
+        )
+        .map((notification) => notification.id);
+
+      if (unreadIds.length === 0) return;
 
       setNotifications((previous) =>
         previous.map((notification) =>
-          userNotificationIds.includes(notification.id)
+          unreadIds.includes(notification.id)
             ? { ...notification, isRead: true }
             : notification,
         ),
       );
+
+      await supabase
+        .from("notifications")
+        .update({ is_read: true })
+        .in("id", unreadIds);
     },
-    [getUserNotifications],
+    [notifications],
   );
 
   const getUnreadCount = useCallback(
-    (role, email, phone) =>
-      getUserNotifications(role, email, phone).filter(
-        (notification) => !notification.isRead,
+    (role) =>
+      notifications.filter(
+        (notification) =>
+          notification.recipientRole === role && !notification.isRead,
       ).length,
-    [getUserNotifications],
+    [notifications],
   );
 
   const value = useMemo(
@@ -187,6 +227,7 @@ export function NotificationsProvider({ children }) {
       markAsRead,
       markAllAsRead,
       getUnreadCount,
+      refresh,
     }),
     [
       notifications,
@@ -196,6 +237,7 @@ export function NotificationsProvider({ children }) {
       markAsRead,
       markAllAsRead,
       getUnreadCount,
+      refresh,
     ],
   );
 

@@ -1,5 +1,4 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useContext } from "react";
 import {
   Alert,
   Pressable,
@@ -9,17 +8,15 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
+import { useDriver } from "../../../hooks/useDriver";
 import { useFee } from "../../../hooks/useFee";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverFees() {
-  const { user } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
+  const { driver } = useDriver();
   const { getDriverFees, confirmFee } = useFee();
 
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
   const fees = driver ? getDriverFees(driver.phone) : [];
 
   const receivedFees = fees.filter((fee) => fee.status === "Paid");

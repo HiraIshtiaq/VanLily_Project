@@ -11,8 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
-import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { useParent } from "../../../hooks/useParent";
@@ -23,30 +21,10 @@ export default function DriverHome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useContext(AuthContext);
-  const { getDriverStudents } = useDriver();
+  const { driver, students } = useDriver();
   const { getDriverRequests } = useTransport();
   const { getDriverChangeRequests } = useParent();
   const { notifyStudentsParents } = useNotifications();
-
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
-
-  const contextStudents = driver ? getDriverStudents(driver.id) : [];
-
-  const defaultStudents = driver
-    ? parentChildren.filter(
-        (child) => child.phone === driver.phone || child.driver === driver.name,
-      )
-    : [];
-
-  const students = [
-    ...contextStudents,
-    ...defaultStudents.filter(
-      (child) =>
-        !contextStudents.some(
-          (student) => String(student.id) === String(child.id),
-        ),
-    ),
-  ];
 
   const requests = driver ? getDriverRequests(driver.id) : [];
   const changeRequests = driver ? getDriverChangeRequests(driver.id) : [];
@@ -62,13 +40,13 @@ export default function DriverHome() {
   const totalPendingRequests =
     pendingRequests.length + pendingChangeRequests.length;
 
-  function sendServiceNotification(title, message) {
+  async function sendServiceNotification(title, message) {
     if (!driver || students.length === 0) {
       Alert.alert("No Students", "You have no assigned students.");
       return;
     }
 
-    const sentCount = notifyStudentsParents(students, {
+    const sentCount = await notifyStudentsParents(students, {
       title,
       message,
       type: "service",

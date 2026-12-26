@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Alert,
   Linking,
@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import Header from "../../../components/Header";
 import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
+import { fetchDriversWithSchools } from "../../../lib/driverSchools";
 import { useParent } from "../../../hooks/useParent";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
@@ -25,6 +25,11 @@ export default function ChangeDriver() {
 
   const child = getChildById(id);
   const [selectedDriver, setSelectedDriver] = useState(null);
+  const [drivers, setDrivers] = useState([]);
+
+  useEffect(() => {
+    fetchDriversWithSchools().then(setDrivers);
+  }, []);
 
   if (!child) {
     return (
@@ -34,12 +39,13 @@ export default function ChangeDriver() {
     );
   }
 
-  const matchingDrivers = availableDrivers.filter((driver) => {
-    const servesSchool = driver.schools.some(
+  const matchingDrivers = drivers.filter((driver) => {
+    const servesSchool = (driver.schools || []).some(
       (school) => school.name === child.school,
     );
 
-    const isCurrentDriver = driver.name === child.driver;
+    const isCurrentDriver =
+      driver.id === child.driverId || driver.name === child.driver;
 
     return servesSchool && !isCurrentDriver && driver.availableSeats > 0;
   });
@@ -48,7 +54,7 @@ export default function ChangeDriver() {
     Linking.openURL(`tel:${phone}`);
   }
 
-  function submitRequest() {
+  async function submitRequest() {
     if (!selectedDriver) {
       Alert.alert("Select Driver", "Please select a driver first.");
       return;
@@ -58,7 +64,8 @@ export default function ChangeDriver() {
       (school) => school.name === child.school,
     );
 
-    addDriverChangeRequest({
+    try {
+      await addDriverChangeRequest({
       childId: child.id,
       childName: child.name,
       className: child.className,
@@ -79,7 +86,11 @@ export default function ChangeDriver() {
       van: selectedDriver.van,
       pickupTime: schoolRoute.pickupTime,
       dropTime: schoolRoute.dropTime,
-    });
+      });
+    } catch {
+      Alert.alert("Error", "Unable to submit your request. Please try again.");
+      return;
+    }
 
     Alert.alert(
       "Request Submitted",

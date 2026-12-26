@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Alert,
   Linking,
@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import Header from "../../../components/Header";
 import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
+import { fetchDriversWithSchools } from "../../../lib/driverSchools";
 import { useTransport } from "../../../hooks/useTransport";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
@@ -25,7 +25,13 @@ export default function DriverDetails() {
   const { user } = useContext(AuthContext);
   const { addJoinRequest } = useTransport();
 
-  const driver = availableDrivers.find((item) => item.id === String(id));
+  const [driver, setDriver] = useState(undefined);
+
+  useEffect(() => {
+    fetchDriversWithSchools().then((all) => {
+      setDriver(all.find((item) => String(item.id) === String(id)) || null);
+    });
+  }, [id]);
 
   const [parentName, setParentName] = useState(user?.name || "");
   const [parentPhone, setParentPhone] = useState(user?.phone || "");
@@ -33,6 +39,10 @@ export default function DriverDetails() {
   const [pickupLocation, setPickupLocation] = useState("");
   const [instructions, setInstructions] = useState("");
   const [monthlyFee, setMonthlyFee] = useState("");
+
+  if (driver === undefined) {
+    return <View style={styles.container} />;
+  }
 
   if (!driver) {
     return (
@@ -42,7 +52,7 @@ export default function DriverDetails() {
     );
   }
 
-  function submitRequest() {
+  async function submitRequest() {
     if (!childName || !className || !school) {
       Alert.alert(
         "Missing Information",
@@ -86,26 +96,31 @@ export default function DriverDetails() {
       return;
     }
 
-    addJoinRequest({
-      driverId: driver.id,
-      driverName: driver.name,
-      driverPhone: driver.phone,
-      van: driver.van,
-      childId: String(childId),
-      childName: String(childName),
-      className: String(className),
-      school: String(school),
-      isNewChild: isNewChild === "true",
-      parentName: parentName.trim(),
-      parentPhone: parentPhone.trim(),
-      parentEmail: user?.email || "",
-      homeAddress: homeAddress.trim(),
-      pickupLocation: pickupLocation.trim(),
-      pickupTime: schoolRoute.pickupTime,
-      dropTime: schoolRoute.dropTime,
-      instructions: instructions.trim(),
-      monthlyFee: feeAmount,
-    });
+    try {
+      await addJoinRequest({
+        driverId: driver.id,
+        driverName: driver.name,
+        driverPhone: driver.phone,
+        van: driver.van,
+        childId: String(childId),
+        childName: String(childName),
+        className: String(className),
+        school: String(school),
+        isNewChild: isNewChild === "true",
+        parentName: parentName.trim(),
+        parentPhone: parentPhone.trim(),
+        parentEmail: user?.email || "",
+        homeAddress: homeAddress.trim(),
+        pickupLocation: pickupLocation.trim(),
+        pickupTime: schoolRoute.pickupTime,
+        dropTime: schoolRoute.dropTime,
+        instructions: instructions.trim(),
+        monthlyFee: feeAmount,
+      });
+    } catch {
+      Alert.alert("Error", "Unable to submit your request. Please try again.");
+      return;
+    }
 
     Alert.alert(
       "Request Submitted",

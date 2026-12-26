@@ -12,8 +12,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
-import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { Colors, Radius, Shadows } from "../../../constants/design";
@@ -21,33 +19,14 @@ import { Colors, Radius, Shadows } from "../../../constants/design";
 export default function DriverProfile() {
   const { user, signOut } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
-  const { getDriverStudents } = useDriver();
+  const { driver, students, addDriverAbsence } = useDriver();
+  const driverSchools = driver?.schools || [];
   const { notifyStudentsParents } = useNotifications();
 
   const [absenceDate, setAbsenceDate] = useState("");
   const [service, setService] = useState("Both");
 
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
-
-  const contextStudents = driver ? getDriverStudents(driver.id) : [];
-
-  const defaultStudents = driver
-    ? parentChildren.filter(
-        (child) => child.phone === driver.phone || child.driver === driver.name,
-      )
-    : [];
-
-  const students = [
-    ...contextStudents,
-    ...defaultStudents.filter(
-      (child) =>
-        !contextStudents.some(
-          (student) => String(student.id) === String(child.id),
-        ),
-    ),
-  ];
-
-  function submitAbsence() {
+  async function submitAbsence() {
     if (!driver) {
       Alert.alert("Driver Not Found", "Your driver account is not linked.");
       return;
@@ -68,7 +47,13 @@ export default function DriverProfile() {
       message = `${driver.name} will not provide pickup or drop services on ${absenceDate}. Please make alternative transport arrangements.`;
     }
 
-    const sentCount = notifyStudentsParents(students, {
+    await addDriverAbsence({
+      date: absenceDate.trim(),
+      service,
+      message,
+    });
+
+    const sentCount = await notifyStudentsParents(students, {
       title: "Driver Absence Notice",
       message,
       type: "service",
@@ -211,6 +196,31 @@ export default function DriverProfile() {
             <Text style={styles.submitText}>Submit Absence</Text>
           </Pressable>
         </View>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.schoolsCard,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push("/driver/schools")}
+        >
+          <View style={styles.sectionIcon}>
+            <FontAwesome
+              name="graduation-cap"
+              size={17}
+              color={Colors.primaryDark}
+            />
+          </View>
+          <View style={styles.schoolsInfo}>
+            <Text style={styles.sectionTitle}>My Schools</Text>
+            <Text style={styles.schoolsSubtitle}>
+              {driverSchools.length === 0
+                ? "Add schools your van serves"
+                : `${driverSchools.length} school${driverSchools.length === 1 ? "" : "s"} on your route`}
+            </Text>
+          </View>
+          <FontAwesome name="angle-right" size={18} color={Colors.muted} />
+        </Pressable>
 
         <Pressable
           style={({ pressed }) => [
@@ -423,6 +433,26 @@ const styles = StyleSheet.create({
     color: Colors.surface,
     fontWeight: "700",
     fontSize: 14.5,
+  },
+  schoolsCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 17,
+    marginBottom: 20,
+    ...Shadows.card,
+  },
+  schoolsInfo: {
+    flex: 1,
+  },
+  schoolsSubtitle: {
+    color: Colors.muted,
+    fontSize: 12.5,
+    marginTop: 3,
   },
   logoutButton: {
     backgroundColor: Colors.surface,

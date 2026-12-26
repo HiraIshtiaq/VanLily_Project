@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import Header from "../../../components/Header";
-import { availableDrivers } from "../../../data/drivers";
+import { fetchDriversWithSchools } from "../../../lib/driverSchools";
 import { useParent } from "../../../hooks/useParent";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
@@ -18,6 +18,7 @@ export default function FindDrivers() {
   const router = useRouter();
   const { childrenList } = useParent();
 
+  const [drivers, setDrivers] = useState([]);
   const [selectedChild, setSelectedChild] = useState(null);
   const [addingNewChild, setAddingNewChild] = useState(false);
   const [childName, setChildName] = useState("");
@@ -25,18 +26,22 @@ export default function FindDrivers() {
   const [school, setSchool] = useState("");
   const newChildCounter = useRef(0);
 
+  useEffect(() => {
+    fetchDriversWithSchools().then(setDrivers);
+  }, []);
+
   const allSchools = [
     ...new Set(
-      availableDrivers.flatMap((driver) =>
-        driver.schools.map((item) => item.name),
+      drivers.flatMap((driver) =>
+        (driver.schools || []).map((item) => item.name),
       ),
     ),
   ];
 
-  const filteredDrivers = availableDrivers.filter(
+  const filteredDrivers = drivers.filter(
     (driver) =>
       driver.availableSeats > 0 &&
-      driver.schools.some((item) => item.name === school),
+      (driver.schools || []).some((item) => item.name === school),
   );
 
   function selectChild(child) {

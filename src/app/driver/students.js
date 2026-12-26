@@ -1,6 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useContext } from "react";
 import {
   Pressable,
   ScrollView,
@@ -9,36 +8,12 @@ import {
   View,
 } from "react-native";
 import Header from "../../components/Header";
-import { AuthContext } from "../../context/AuthContext";
-import { availableDrivers } from "../../data/drivers";
-import { parentChildren } from "../../data/mockData";
 import { useDriver } from "../../hooks/useDriver";
 import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function DriverStudents() {
   const router = useRouter();
-  const { user } = useContext(AuthContext);
-  const { getDriverStudents } = useDriver();
-
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
-
-  const contextStudents = driver ? getDriverStudents(driver.id) : [];
-
-  const defaultStudents = driver
-    ? parentChildren.filter(
-        (child) => child.phone === driver.phone || child.driver === driver.name,
-      )
-    : [];
-
-  const students = [
-    ...defaultStudents,
-    ...contextStudents.filter(
-      (student) =>
-        !defaultStudents.some(
-          (child) => String(child.id) === String(student.id),
-        ),
-    ),
-  ];
+  const { students } = useDriver();
 
   function getStatusColor(status) {
     if (status === "Arrived") return Colors.primary;

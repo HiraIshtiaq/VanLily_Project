@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 import Header from "../../components/Header";
-import { availableDrivers } from "../../data/drivers";
 import { useNotifications } from "../../hooks/useNotifications";
 import { useParent } from "../../hooks/useParent";
 import { Colors, Radius, Shadows } from "../../constants/design";
@@ -28,7 +27,7 @@ export default function AbsenceScreen() {
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
 
-  function submitRequest() {
+  async function submitRequest() {
     if (!selectedChild || !date.trim() || !reason.trim()) {
       Alert.alert("Missing Information", "Please fill in all fields.");
       return;
@@ -43,35 +42,32 @@ export default function AbsenceScreen() {
       return;
     }
 
-    const driver = availableDrivers.find(
-      (item) =>
-        item.phone === child.driverPhone ||
-        item.phone === child.phone ||
-        item.name === child.driverName ||
-        item.name === child.driver,
-    );
+    try {
+      await addAbsenceRequest({
+        childId: String(child.id),
+        childName: child.name,
+        date: date.trim(),
+        reason: reason.trim(),
+      });
+    } catch {
+      Alert.alert("Error", "Unable to submit your absence request.");
+      return;
+    }
 
-    addAbsenceRequest({
-      childId: String(child.id),
-      childName: child.name,
-      date: date.trim(),
-      reason: reason.trim(),
-    });
-
-    if (driver) {
-      addNotification({
+    if (child.driverPhone) {
+      await addNotification({
         title: "Absence Reported",
         message: `${child.name} will be absent on ${date.trim()}. Reason: ${reason.trim()}`,
         type: "absence",
         recipientRole: "driver",
-        recipientPhone: driver.phone,
+        recipientPhone: child.driverPhone,
         relatedId: child.id,
       });
     }
 
     Alert.alert(
       "Request Submitted",
-      driver
+      child.driverPhone
         ? "Your absence request has been submitted and the assigned driver has been notified."
         : "Your absence request has been submitted, but the assigned driver could not be identified.",
       [

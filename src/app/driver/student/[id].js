@@ -1,6 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext } from "react";
 import {
   Alert,
   Pressable,
@@ -10,9 +9,6 @@ import {
   View,
 } from "react-native";
 import Header from "../../../components/Header";
-import { AuthContext } from "../../../context/AuthContext";
-import { availableDrivers } from "../../../data/drivers";
-import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { useParent } from "../../../hooks/useParent";
@@ -21,43 +17,18 @@ import { Colors, Radius, Shadows } from "../../../constants/design";
 export default function StudentDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { user } = useContext(AuthContext);
   const { students } = useDriver();
   const { notifyStudentsParents } = useNotifications();
   const { updateChildStatus } = useParent();
 
-  const driver = availableDrivers.find((item) => item.phone === user?.phone);
+  const student = students.find((item) => String(item.id) === String(id));
 
-  const defaultStudents = driver
-    ? parentChildren.filter(
-        (child) => child.phone === driver.phone || child.driver === driver.name,
-      )
-    : [];
-
-  const contextStudents = driver
-    ? students.filter(
-        (student) => String(student.driverId) === String(driver.id),
-      )
-    : [];
-
-  const allStudents = [
-    ...defaultStudents.filter(
-      (child) =>
-        !contextStudents.some(
-          (student) => String(student.id) === String(child.id),
-        ),
-    ),
-    ...contextStudents,
-  ];
-
-  const student = allStudents.find((item) => String(item.id) === String(id));
-
-  function updateJourney(status, title, message) {
+  async function updateJourney(status, title, message) {
     if (!student) return;
 
-    updateChildStatus(student.id, status);
+    await updateChildStatus(student.id, status);
 
-    notifyStudentsParents([student], {
+    await notifyStudentsParents([student], {
       title,
       message,
       type: "journey",
