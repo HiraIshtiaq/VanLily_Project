@@ -1,41 +1,33 @@
-import * as SecureStore from "expo-secure-store";
 import { createContext, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { supabase } from "../lib/supabase";
 
 export const AuthContext = createContext(null);
 
-const SESSION_KEY = "vanlily_session";
-const ACCOUNTS_KEY = "vanlily_accounts";
-const isWeb = Platform.OS === "web";
+async function fetchProfile(userId) {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, name, phone, role")
+    .eq("id", userId)
+    .maybeSingle();
 
-async function readData(key) {
-  let raw;
-
-  if (isWeb) {
-    raw = localStorage.getItem(key);
-  } else {
-    raw = await SecureStore.getItemAsync(key);
+  if (error) {
+    console.warn("Could not load profile:", error.message);
+    return null;
   }
 
-  return raw ? JSON.parse(raw) : null;
+  return data;
 }
 
-async function saveData(key, data) {
-  const raw = JSON.stringify(data);
+function buildUser(authUser, profile) {
+  if (!authUser) return null;
 
-  if (isWeb) {
-    localStorage.setItem(key, raw);
-  } else {
-    await SecureStore.setItemAsync(key, raw);
-  }
-}
-
-async function removeData(key) {
-  if (isWeb) {
-    localStorage.removeItem(key);
-  } else {
-    await SecureStore.deleteItemAsync(key);
-  }
+  return {
+    id: authUser.id,
+    name: profile?.name || authUser.user_metadata?.name || "",
+    email: authUser.email || "",
+    phone: profile?.phone || authUser.user_metadata?.phone || "",
+    role: profile?.role || null,
+  };
 }
 
 export function AuthProvider({ children }) {
@@ -43,57 +35,101 @@ export function AuthProvider({ children }) {
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    readData(SESSION_KEY)
-      .then((savedUser) => {
-        setUser(savedUser);
-      })
-      .catch(() => {
+    let mounted = true;
+
+    async function restoreSession() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.user) {
+          if (mounted) setUser(null);
+          return;
+        }
+
+        const profile = await fetchProfile(session.user.id);
+
+        if (mounted) {
+          setUser(buildUser(session.user, profile));
+        }
+      } catch (error) {
+        console.warn("Session restore failed:", error.message);
+        if (mounted) setUser(null);
+      } finally {
+        if (mounted) setChecking(false);
+      }
+    }
+
+    restoreSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === "SIGNED_OUT") {
         setUser(null);
-      })
-      .finally(() => {
-        setChecking(false);
-      });
+        return;
+      }
+
+      if (session?.user) {
+        const profile = await fetchProfile(session.user.id);
+        setUser(buildUser(session.user, profile));
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   async function signUp(name, email, password, phone) {
-    const accounts = (await readData(ACCOUNTS_KEY)) || [];
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { name, phone },
+      },
+    });
 
-    const existingAccount = accounts.find((account) => account.email === email);
-
-    if (existingAccount) {
-      throw new Error("An account with this email already exists.");
+    if (error) {
+      throw new Error(error.message);
     }
 
-    const newUser = {
-      name,
-      email,
-      phone,
-      password,
-      role: null,
-    };
+    const authUser = data.user;
 
-    accounts.push(newUser);
+    if (authUser) {
+      // Create the profile row. If it already exists (e.g. created by a
+      // database trigger) this updates it instead of failing.
+      await supabase.from("profiles").upsert({
+        id: authUser.id,
+        name,
+        phone,
+        role: null,
+      });
+    }
 
-    await saveData(ACCOUNTS_KEY, accounts);
-    await saveData(SESSION_KEY, newUser);
-
-    setUser(newUser);
+    // If email confirmation is enabled, no session exists yet — the user
+    // must confirm their email before signing in.
+    const profile = authUser ? await fetchProfile(authUser.id) : null;
+    setUser(buildUser(authUser, profile));
   }
 
   async function signIn(email, password) {
-    const accounts = (await readData(ACCOUNTS_KEY)) || [];
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
-    const account = accounts.find(
-      (item) => item.email === email && item.password === password,
-    );
-
-    if (!account) {
+    if (error) {
       throw new Error("Invalid email or password.");
     }
 
-    await saveData(SESSION_KEY, account);
-    setUser(account);
-    return account;
+    const profile = await fetchProfile(data.user.id);
+    const loggedInUser = buildUser(data.user, profile);
+
+    setUser(loggedInUser);
+    return loggedInUser;
   }
 
   async function setRole(selectedRole) {
@@ -104,25 +140,20 @@ export function AuthProvider({ children }) {
       throw new Error("Role is already assigned.");
     }
 
-    const accounts = (await readData(ACCOUNTS_KEY)) || [];
+    const { error } = await supabase
+      .from("profiles")
+      .update({ role: selectedRole })
+      .eq("id", user.id);
 
-    const updatedUser = {
-      ...user,
-      role: selectedRole,
-    };
+    if (error) {
+      throw new Error("Unable to save your role. Please try again.");
+    }
 
-    const updatedAccounts = accounts.map((account) =>
-      account.email === user.email ? updatedUser : account,
-    );
-
-    await saveData(ACCOUNTS_KEY, updatedAccounts);
-    await saveData(SESSION_KEY, updatedUser);
-
-    setUser(updatedUser);
+    setUser({ ...user, role: selectedRole });
   }
 
   async function signOut() {
-    await removeData(SESSION_KEY);
+    await supabase.auth.signOut();
     setUser(null);
   }
 
