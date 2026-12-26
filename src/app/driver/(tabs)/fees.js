@@ -1,19 +1,22 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useContext } from "react";
 import {
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { useFee } from "../../../hooks/useFee";
+import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverFees() {
   const { user } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
   const { getDriverFees, confirmFee } = useFee();
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
@@ -59,6 +62,16 @@ export default function DriverFees() {
     );
   }
 
+  function getStatusMeta(status) {
+    if (status === "Paid") {
+      return { label: "Paid", color: Colors.primary, bg: Colors.primarySoft };
+    }
+    if (status === "Pending Confirmation") {
+      return { label: "Pending Confirmation", color: Colors.accent, bg: Colors.accentSoft };
+    }
+    return { label: "Unpaid", color: Colors.danger, bg: Colors.dangerSoft };
+  }
+
   if (!driver) {
     return (
       <View style={styles.emptyContainer}>
@@ -68,31 +81,36 @@ export default function DriverFees() {
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Fee Management</Text>
-        <Text style={styles.subtitle}>
-          Review payments and confirm received fees
-        </Text>
-      </View>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+      showsVerticalScrollIndicator={false}
+    >
+      <Text style={styles.title}>Fee Management</Text>
+      <Text style={styles.subtitle}>
+        Review payments and confirm received fees
+      </Text>
 
       <View style={styles.summaryContainer}>
-        <View style={styles.summaryCard}>
+        <View style={[styles.summaryCard, styles.summaryReceived]}>
+          <FontAwesome name="check-circle" size={16} color={Colors.primary} />
           <Text style={styles.summaryLabel}>Received</Text>
           <Text style={styles.summaryAmount}>
             Rs. {totalReceived.toLocaleString("en-PK")}
           </Text>
         </View>
 
-        <View style={styles.summaryCard}>
+        <View style={[styles.summaryCard, styles.summaryUnpaid]}>
+          <FontAwesome name="clock-o" size={16} color={Colors.danger} />
           <Text style={styles.summaryLabel}>Unpaid</Text>
           <Text style={styles.summaryAmount}>
             Rs. {totalUnpaid.toLocaleString("en-PK")}
           </Text>
         </View>
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Awaiting Confirmation</Text>
+        <View style={[styles.summaryCard, styles.summaryPending]}>
+          <FontAwesome name="hourglass-half" size={16} color={Colors.accent} />
+          <Text style={styles.summaryLabel}>Awaiting</Text>
           <Text style={styles.summaryAmount}>
             Rs. {totalPending.toLocaleString("en-PK")}
           </Text>
@@ -103,84 +121,97 @@ export default function DriverFees() {
 
       {fees.length === 0 ? (
         <View style={styles.emptyCard}>
-          <FontAwesome name="money" size={30} color="#79695B" />
+          <View style={styles.emptyIcon}>
+            <FontAwesome name="money" size={24} color={Colors.muted} />
+          </View>
           <Text style={styles.emptyText}>No fee records available yet.</Text>
         </View>
       ) : (
-        fees.map((fee) => (
-          <View key={fee.id} style={styles.feeCard}>
-            <View style={styles.studentHeader}>
-              <View style={styles.iconContainer}>
-                <FontAwesome name="user" size={18} color="#74836A" />
+        fees.map((fee) => {
+          const meta = getStatusMeta(fee.status);
+
+          return (
+            <View key={fee.id} style={styles.feeCard}>
+              <View style={styles.studentHeader}>
+                <View style={styles.iconContainer}>
+                  <FontAwesome
+                    name="user"
+                    size={17}
+                    color={Colors.primaryDark}
+                  />
+                </View>
+
+                <View style={styles.studentInfo}>
+                  <Text style={styles.studentName}>{fee.childName}</Text>
+                  <Text style={styles.school}>{fee.school}</Text>
+                </View>
+
+                <View style={[styles.statusPill, { backgroundColor: meta.bg }]}>
+                  <Text style={[styles.statusText, { color: meta.color }]}>
+                    {meta.label}
+                  </Text>
+                </View>
               </View>
 
-              <View style={styles.studentInfo}>
-                <Text style={styles.studentName}>{fee.childName}</Text>
-                <Text style={styles.school}>{fee.school}</Text>
+              <View style={styles.divider} />
+
+              <View style={styles.detailRow}>
+                <Text style={styles.label}>Fee Month</Text>
+                <Text style={styles.value}>{fee.month}</Text>
               </View>
-            </View>
 
-            <View style={styles.divider} />
-
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Fee Month</Text>
-              <Text style={styles.value}>{fee.month}</Text>
-            </View>
-
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Amount</Text>
-              <Text style={styles.value}>
-                Rs. {Number(fee.amount).toLocaleString("en-PK")}
-              </Text>
-            </View>
-
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Due Date</Text>
-              <Text style={styles.value}>{fee.dueDate || "Not specified"}</Text>
-            </View>
-
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Status</Text>
-              <Text
-                style={[
-                  styles.status,
-                  fee.status === "Paid"
-                    ? styles.paid
-                    : fee.status === "Pending Confirmation"
-                      ? styles.confirmation
-                      : styles.unpaid,
-                ]}
-              >
-                {fee.status === "Pending" ? "Unpaid" : fee.status}
-              </Text>
-            </View>
-
-            {fee.status === "Pending Confirmation" ? (
-              <Pressable
-                style={styles.confirmButton}
-                onPress={() => handleConfirm(fee)}
-              >
-                <FontAwesome name="check-circle" size={15} color="#FFFFFF" />
-                <Text style={styles.confirmText}>Confirm Received</Text>
-              </Pressable>
-            ) : fee.status === "Paid" ? (
-              <View style={styles.messageBox}>
-                <FontAwesome name="check-circle" size={15} color="#74836A" />
-                <Text style={styles.messageText}>
-                  Payment received and confirmed.
+              <View style={styles.detailRow}>
+                <Text style={styles.label}>Amount</Text>
+                <Text style={[styles.value, styles.amountValue]}>
+                  Rs. {Number(fee.amount).toLocaleString("en-PK")}
                 </Text>
               </View>
-            ) : (
-              <View style={styles.messageBox}>
-                <FontAwesome name="clock-o" size={15} color="#C18A35" />
-                <Text style={styles.messageText}>
-                  Waiting for parent to submit payment.
-                </Text>
+
+              <View style={styles.detailRow}>
+                <Text style={styles.label}>Due Date</Text>
+                <Text style={styles.value}>{fee.dueDate || "Not specified"}</Text>
               </View>
-            )}
-          </View>
-        ))
+
+              {fee.status === "Pending Confirmation" ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.confirmButton,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => handleConfirm(fee)}
+                >
+                  <FontAwesome
+                    name="check-circle"
+                    size={15}
+                    color={Colors.surface}
+                  />
+                  <Text style={styles.confirmText}>Confirm Received</Text>
+                </Pressable>
+              ) : fee.status === "Paid" ? (
+                <View style={[styles.messageBox, styles.messagePaid]}>
+                  <FontAwesome
+                    name="check-circle"
+                    size={15}
+                    color={Colors.primaryDark}
+                  />
+                  <Text style={styles.messageText}>
+                    Payment received and confirmed.
+                  </Text>
+                </View>
+              ) : (
+                <View style={[styles.messageBox, styles.messagePending]}>
+                  <FontAwesome name="clock-o" size={15} color={Colors.accent} />
+                  <Text style={styles.messageText}>
+                    Waiting for parent to submit payment.
+                  </Text>
+                </View>
+              )}
+            </View>
+          );
+        })
       )}
+
+      <View style={styles.bottomSpace} />
     </ScrollView>
   );
 }
@@ -188,160 +219,211 @@ export default function DriverFees() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
-    paddingHorizontal: 20,
+    backgroundColor: Colors.background,
   },
-  header: {
-    paddingTop: 55,
-    paddingBottom: 22,
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   title: {
-    fontSize: 23,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 25,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: "#79695B",
-    marginTop: 6,
+    color: Colors.muted,
+    marginTop: 7,
   },
   summaryContainer: {
     flexDirection: "row",
-    gap: 8,
-    marginBottom: 25,
+    gap: 10,
+    marginTop: 22,
+    marginBottom: 28,
   },
   summaryCard: {
     flex: 1,
-    backgroundColor: "#493B32",
-    borderRadius: 12,
-    padding: 11,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 13,
+    ...Shadows.card,
+  },
+  summaryReceived: {
+    borderTopWidth: 3,
+    borderTopColor: Colors.primary,
+  },
+  summaryUnpaid: {
+    borderTopWidth: 3,
+    borderTopColor: Colors.danger,
+  },
+  summaryPending: {
+    borderTopWidth: 3,
+    borderTopColor: Colors.accent,
   },
   summaryLabel: {
-    fontSize: 10,
-    color: "#E8D9C5",
+    fontSize: 10.5,
+    color: Colors.muted,
+    fontWeight: "700",
+    marginTop: 10,
   },
   summaryAmount: {
-    fontSize: 13,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    marginTop: 8,
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.ink,
+    marginTop: 6,
+    letterSpacing: -0.3,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 17,
+    fontWeight: "800",
+    color: Colors.ink,
     marginBottom: 14,
+    letterSpacing: -0.2,
   },
   feeCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 16,
-    marginBottom: 15,
+    marginBottom: 16,
+    ...Shadows.card,
   },
   studentHeader: {
     flexDirection: "row",
     alignItems: "center",
   },
   iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#EEF1E9",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
   },
   studentInfo: {
     flex: 1,
-    marginLeft: 10,
+    marginLeft: 11,
   },
   studentName: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 14.5,
+    fontWeight: "700",
+    color: Colors.ink,
   },
   school: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.muted,
     marginTop: 3,
+  },
+  statusPill: {
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  statusText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E8D9C5",
+    backgroundColor: Colors.borderSoft,
     marginVertical: 14,
   },
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 12,
+    alignItems: "center",
+    marginBottom: 11,
   },
   label: {
-    fontSize: 12,
-    color: "#79695B",
+    fontSize: 12.5,
+    color: Colors.muted,
   },
   value: {
-    fontSize: 12,
-    color: "#493B32",
-    fontWeight: "bold",
+    fontSize: 12.5,
+    color: Colors.ink,
+    fontWeight: "600",
   },
-  status: {
-    fontSize: 12,
-    fontWeight: "bold",
+  amountValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.primaryDark,
   },
-  paid: {
-    color: "#74836A",
-  },
-  unpaid: {
-    color: "#A64B43",
-  },
-  confirmation: {
-    color: "#C18A35",
+  pressed: {
+    opacity: 0.85,
   },
   confirmButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 10,
-    padding: 13,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 14,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 8,
-    marginTop: 5,
+    gap: 9,
+    marginTop: 8,
   },
   confirmText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontSize: 13.5,
+    fontWeight: "700",
   },
   messageBox: {
-    backgroundColor: "#EEF1E9",
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: Radius.md,
+    padding: 13,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginTop: 5,
+    gap: 9,
+    marginTop: 8,
+  },
+  messagePaid: {
+    backgroundColor: Colors.primarySoft,
+  },
+  messagePending: {
+    backgroundColor: Colors.accentSoft,
   },
   messageText: {
-    color: "#493B32",
-    fontSize: 11,
+    color: Colors.ink,
+    fontSize: 12,
     flex: 1,
+    lineHeight: 17,
+    fontWeight: "500",
   },
   emptyContainer: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
     justifyContent: "center",
     alignItems: "center",
   },
   emptyCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    padding: 25,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 34,
+    paddingHorizontal: 26,
     alignItems: "center",
     gap: 12,
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
+    textAlign: "center",
+    lineHeight: 19,
+  },
+  bottomSpace: {
+    height: 30,
   },
 });

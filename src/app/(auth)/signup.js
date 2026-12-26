@@ -10,11 +10,14 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Input from "../../components/Input";
 import { AuthContext } from "../../context/AuthContext";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function Signup() {
   const { signUp } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -52,15 +55,18 @@ export default function Signup() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + 20 },
+      ]}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
-      <View style={styles.logoContainer}>
+      <View style={styles.brandRow}>
         <View style={styles.logo}>
-          <FontAwesome name="bus" size={28} color="#FFFFFF" />
+          <FontAwesome name="bus" size={16} color={Colors.surface} />
         </View>
-
-        <Text style={styles.appName}>VanLily</Text>
+        <Text style={styles.logoText}>VanLily</Text>
       </View>
 
       <Text style={styles.heading}>Create Account</Text>
@@ -150,7 +156,7 @@ export default function Signup() {
             required: "Password is required",
             minLength: {
               value: 8,
-              message: "Password must contain at least 6 characters",
+              message: "Password must contain at least 8 characters",
             },
           }}
           render={({ field: { onChange, value } }) => (
@@ -165,13 +171,17 @@ export default function Signup() {
               />
 
               <Pressable
-                style={styles.eyeButton}
+                style={({ pressed }) => [
+                  styles.eyeButton,
+                  pressed && styles.eyePressed,
+                ]}
                 onPress={() => setShowPassword(!showPassword)}
+                hitSlop={8}
               >
                 <FontAwesome
                   name={showPassword ? "eye-slash" : "eye"}
-                  size={18}
-                  color="#79695B"
+                  size={17}
+                  color={Colors.faint}
                 />
               </Pressable>
             </View>
@@ -198,30 +208,40 @@ export default function Signup() {
               />
 
               <Pressable
-                style={styles.eyeButton}
+                style={({ pressed }) => [
+                  styles.eyeButton,
+                  pressed && styles.eyePressed,
+                ]}
                 onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                hitSlop={8}
               >
                 <FontAwesome
                   name={showConfirmPassword ? "eye-slash" : "eye"}
-                  size={18}
-                  color="#79695B"
+                  size={17}
+                  color={Colors.faint}
                 />
               </Pressable>
             </View>
           )}
         />
 
-        <Pressable style={styles.signupButton} onPress={handleSubmit(onSubmit)}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.signupButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleSubmit(onSubmit)}
+        >
           <Text style={styles.signupButtonText}>Create Account</Text>
 
-          <FontAwesome name="arrow-right" size={16} color="#FFFFFF" />
+          <FontAwesome name="arrow-right" size={16} color={Colors.surface} />
         </Pressable>
       </View>
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>Already have an account?</Text>
 
-        <Pressable onPress={() => router.replace("/(auth)/login")}>
+        <Pressable onPress={() => router.replace("/(auth)/login")} hitSlop={6}>
           <Text style={styles.loginText}> Login</Text>
         </Pressable>
       </View>
@@ -232,48 +252,50 @@ export default function Signup() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
   },
 
   content: {
     flexGrow: 1,
-    paddingHorizontal: 25,
-    paddingTop: 45,
-    paddingBottom: 35,
+    paddingHorizontal: 26,
+    paddingBottom: 34,
   },
 
-  logoContainer: {
+  brandRow: {
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 30,
+    gap: 9,
+    marginBottom: 34,
   },
 
   logo: {
-    width: 55,
-    height: 55,
-    backgroundColor: "#493B32",
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: Colors.ink,
     justifyContent: "center",
     alignItems: "center",
   },
 
-  appName: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 9,
+  logoText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: 0.2,
   },
 
   heading: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 29,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.4,
   },
 
   description: {
     fontSize: 14,
-    color: "#79695B",
+    color: Colors.muted,
     marginTop: 8,
-    marginBottom: 25,
+    marginBottom: 26,
   },
 
   form: {
@@ -282,26 +304,36 @@ const styles = StyleSheet.create({
 
   eyeButton: {
     position: "absolute",
-    right: 16,
-    top: 43,
+    right: 14,
+    top: 40,
     padding: 8,
+    zIndex: 1,
+  },
+
+  eyePressed: {
+    opacity: 0.6,
   },
 
   signupButton: {
-    height: 54,
-    backgroundColor: "#493B32",
-    borderRadius: 13,
+    height: 56,
+    backgroundColor: Colors.ink,
+    borderRadius: Radius.md,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 12,
-    marginTop: 10,
+    marginTop: 12,
+    ...Shadows.card,
+  },
+
+  buttonPressed: {
+    opacity: 0.85,
   },
 
   signupButtonText: {
     fontSize: 16,
-    color: "#FFFFFF",
-    fontWeight: "600",
+    color: Colors.surface,
+    fontWeight: "700",
   },
 
   footer: {
@@ -312,12 +344,12 @@ const styles = StyleSheet.create({
 
   footerText: {
     fontSize: 14,
-    color: "#79695B",
+    color: Colors.muted,
   },
 
   loginText: {
     fontSize: 14,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontWeight: "700",
+    color: Colors.primaryDark,
   },
 });

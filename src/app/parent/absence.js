@@ -10,9 +10,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Header from "../../components/Header";
 import { availableDrivers } from "../../data/drivers";
 import { useNotifications } from "../../hooks/useNotifications";
 import { useParent } from "../../hooks/useParent";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function AbsenceScreen() {
   const router = useRouter();
@@ -82,18 +84,21 @@ export default function AbsenceScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="angle-left" size={25} color="#493B32" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Report Absence</Text>
-        <View style={{ width: 25 }} />
-      </View>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <Header title="Report Absence" onBack={() => router.back()} />
 
       <View style={styles.intro}>
         <View style={styles.iconCircle}>
-          <FontAwesome name="calendar-times-o" size={25} color="#A64B43" />
+          <FontAwesome
+            name="calendar-times-o"
+            size={26}
+            color={Colors.danger}
+          />
         </View>
         <Text style={styles.title}>Absence Request</Text>
         <Text style={styles.subtitle}>
@@ -107,14 +112,17 @@ export default function AbsenceScreen() {
         {childrenList.map((child) => (
           <Pressable
             key={child.id}
-            style={[
+            style={({ pressed }) => [
               styles.childOption,
               selectedChild === String(child.id) && styles.selectedOption,
+              pressed && styles.pressed,
             ]}
             onPress={() => setSelectedChild(String(child.id))}
           >
             <View style={styles.childOptionInfo}>
-              <FontAwesome name="user-circle" size={22} color="#74836A" />
+              <View style={styles.childAvatar}>
+                <FontAwesome name="user-circle" size={20} color={Colors.primaryDark} />
+              </View>
               <View style={{ marginLeft: 12 }}>
                 <Text style={styles.childName}>{child.name}</Text>
                 <Text style={styles.school}>{child.school}</Text>
@@ -126,7 +134,11 @@ export default function AbsenceScreen() {
                 selectedChild === String(child.id) ? "check-circle" : "circle-o"
               }
               size={20}
-              color="#74836A"
+              color={
+                selectedChild === String(child.id)
+                  ? Colors.primary
+                  : Colors.border
+              }
             />
           </Pressable>
         ))}
@@ -135,7 +147,7 @@ export default function AbsenceScreen() {
         <TextInput
           style={styles.input}
           placeholder="DD/MM/YYYY"
-          placeholderTextColor="#A39485"
+          placeholderTextColor={Colors.faint}
           value={date}
           onChangeText={setDate}
         />
@@ -144,17 +156,26 @@ export default function AbsenceScreen() {
         <TextInput
           style={[styles.input, styles.reasonInput]}
           placeholder="Enter reason for absence"
-          placeholderTextColor="#A39485"
+          placeholderTextColor={Colors.faint}
           value={reason}
           onChangeText={setReason}
           multiline
           textAlignVertical="top"
         />
 
-        <Pressable style={styles.submitButton} onPress={submitRequest}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.submitButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={submitRequest}
+        >
+          <FontAwesome name="send" size={15} color={Colors.surface} />
           <Text style={styles.submitText}>Submit Request</Text>
         </Pressable>
       </View>
+
+      <View style={styles.bottomSpace} />
     </ScrollView>
   );
 }
@@ -162,110 +183,125 @@ export default function AbsenceScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 50,
-    paddingBottom: 20,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: "bold",
-    color: "#493B32",
+    paddingBottom: 30,
   },
   intro: {
     alignItems: "center",
-    marginBottom: 25,
+    marginTop: 8,
+    marginBottom: 26,
   },
   iconCircle: {
-    width: 65,
-    height: 65,
-    borderRadius: 33,
-    backgroundColor: "#F2E6DF",
+    width: 66,
+    height: 66,
+    borderRadius: 22,
+    backgroundColor: Colors.dangerSoft,
     justifyContent: "center",
     alignItems: "center",
   },
   title: {
     fontSize: 21,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 12,
+    fontWeight: "800",
+    color: Colors.ink,
+    marginTop: 14,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontSize: 13,
-    color: "#79695B",
+    color: Colors.muted,
     textAlign: "center",
     marginTop: 7,
     lineHeight: 20,
+    maxWidth: 280,
   },
   formCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 17,
+    borderColor: Colors.border,
+    padding: 18,
+    ...Shadows.card,
   },
   label: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginBottom: 11,
-    marginTop: 13,
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.ink,
+    marginBottom: 10,
+    marginTop: 16,
+    letterSpacing: 0.1,
   },
   childOption: {
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 11,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: 13,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 10,
+    backgroundColor: Colors.surface,
+  },
+  pressed: {
+    opacity: 0.8,
   },
   selectedOption: {
-    borderColor: "#74836A",
-    backgroundColor: "#EEF1E9",
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+    backgroundColor: Colors.primaryTint,
   },
   childOptionInfo: {
     flexDirection: "row",
     alignItems: "center",
   },
+  childAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   childName: {
-    fontSize: 13,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: Colors.ink,
   },
   school: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.muted,
     marginTop: 3,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 10,
-    padding: 13,
-    fontSize: 13,
-    color: "#493B32",
-    backgroundColor: "#FFFFFF",
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 14,
+    fontSize: 14,
+    color: Colors.ink,
+    backgroundColor: Colors.surfaceAlt,
   },
   reasonInput: {
-    height: 100,
+    minHeight: 100,
   },
   submitButton: {
-    backgroundColor: "#74836A",
+    backgroundColor: Colors.primary,
     padding: 15,
-    borderRadius: 11,
+    borderRadius: Radius.md,
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    marginTop: 25,
+    gap: 9,
+    marginTop: 24,
   },
   submitText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontSize: 14.5,
+    fontWeight: "700",
+  },
+  bottomSpace: {
+    height: 30,
   },
 });

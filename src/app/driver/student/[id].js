@@ -2,26 +2,28 @@ import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext } from "react";
 import {
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import Header from "../../../components/Header";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { useParent } from "../../../hooks/useParent";
+import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function StudentDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { user } = useContext(AuthContext);
   const { students } = useDriver();
-  const { addNotification } = useNotifications();
+  const { notifyStudentsParents } = useNotifications();
   const { updateChildStatus } = useParent();
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
@@ -53,22 +55,12 @@ export default function StudentDetails() {
   function updateJourney(status, title, message) {
     if (!student) return;
 
-    if (!student.parentEmail) {
-      Alert.alert(
-        "Parent Account Not Linked",
-        "This student's parent email is not linked yet. Please link the parent account before sending journey notifications.",
-      );
-      return;
-    }
-
     updateChildStatus(student.id, status);
 
-    addNotification({
+    notifyStudentsParents([student], {
       title,
       message,
       type: "journey",
-      recipientRole: "parent",
-      recipientEmail: student.parentEmail,
       relatedId: student.id,
     });
 
@@ -81,17 +73,38 @@ export default function StudentDetails() {
   if (!student) {
     return (
       <View style={styles.container}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
+        <View style={styles.notFoundHeader}>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [
+              styles.backCircle,
+              pressed && styles.pressed,
+            ]}
+            hitSlop={8}
+          >
+            <FontAwesome name="angle-left" size={20} color={Colors.ink} />
+          </Pressable>
+        </View>
 
         <View style={styles.empty}>
-          <FontAwesome name="exclamation-circle" size={40} color="#74836A" />
+          <View style={styles.emptyIcon}>
+            <FontAwesome
+              name="exclamation-circle"
+              size={30}
+              color={Colors.muted}
+            />
+          </View>
           <Text style={styles.emptyTitle}>Student Not Found</Text>
           <Text style={styles.emptyText}>
             This student could not be found in your assigned students.
           </Text>
-          <Pressable style={styles.button} onPress={() => router.back()}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.button,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.back()}
+          >
             <Text style={styles.buttonText}>Go Back</Text>
           </Pressable>
         </View>
@@ -113,20 +126,16 @@ export default function StudentDetails() {
   ];
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
-
-        <Text style={styles.headerTitle}>Student Details</Text>
-
-        <View style={{ width: 20 }} />
-      </View>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <Header title="Student Details" onBack={() => router.back()} />
 
       <View style={styles.profileCard}>
         <View style={styles.studentIcon}>
-          <FontAwesome name="child" size={35} color="#74836A" />
+          <FontAwesome name="child" size={32} color={Colors.primaryDark} />
         </View>
 
         <Text style={styles.studentName}>{student.name}</Text>
@@ -141,7 +150,11 @@ export default function StudentDetails() {
 
       <View style={styles.journeyCard}>
         <Pressable
-          style={styles.journeyButton}
+          style={({ pressed }) => [
+            styles.journeyButton,
+            styles.journeyButtonSage,
+            pressed && styles.pressed,
+          ]}
           onPress={() =>
             updateJourney(
               "Picked Up from Home",
@@ -150,40 +163,60 @@ export default function StudentDetails() {
             )
           }
         >
-          <FontAwesome name="home" size={19} color="#FFFFFF" />
+          <FontAwesome name="home" size={17} color={Colors.surface} />
           <Text style={styles.journeyButtonText}>Picked Up from Home</Text>
         </Pressable>
 
-        <Pressable
-          style={styles.journeyButton}
-          onPress={() =>
-            updateJourney(
-              "Arrived at School",
-              "Arrived at School",
-              `${student.name} has arrived safely at school.`,
-            )
-          }
-        >
-          <FontAwesome name="graduation-cap" size={19} color="#FFFFFF" />
-          <Text style={styles.journeyButtonText}>Arrived at School</Text>
-        </Pressable>
+        <View style={styles.journeyRow}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.journeyButtonHalf,
+              pressed && styles.pressed,
+            ]}
+            onPress={() =>
+              updateJourney(
+                "Arrived at School",
+                "Arrived at School",
+                `${student.name} has arrived safely at school.`,
+              )
+            }
+          >
+            <FontAwesome
+              name="graduation-cap"
+              size={16}
+              color={Colors.primaryDark}
+            />
+            <Text style={[styles.journeyButtonText, styles.journeyButtonTextDark]}>
+              Arrived at School
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.journeyButtonHalf,
+              pressed && styles.pressed,
+            ]}
+            onPress={() =>
+              updateJourney(
+                "Picked Up from School",
+                "Picked Up from School",
+                `${student.name} has been picked up from school.`,
+              )
+            }
+          >
+            <FontAwesome name="bus" size={16} color={Colors.primaryDark} />
+            <Text style={[styles.journeyButtonText, styles.journeyButtonTextDark]}>
+              Picked Up from School
+            </Text>
+          </Pressable>
+        </View>
 
         <Pressable
-          style={styles.journeyButton}
-          onPress={() =>
-            updateJourney(
-              "Picked Up from School",
-              "Picked Up from School",
-              `${student.name} has been picked up from school.`,
-            )
-          }
-        >
-          <FontAwesome name="bus" size={19} color="#FFFFFF" />
-          <Text style={styles.journeyButtonText}>Picked Up from School</Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.journeyButton, styles.homeButton]}
+          style={({ pressed }) => [
+            styles.journeyButton,
+            styles.journeyButtonInk,
+            pressed && styles.pressed,
+          ]}
           onPress={() =>
             updateJourney(
               "Arrived Home",
@@ -192,7 +225,7 @@ export default function StudentDetails() {
             )
           }
         >
-          <FontAwesome name="check-circle" size={19} color="#FFFFFF" />
+          <FontAwesome name="check-circle" size={17} color={Colors.surface} />
           <Text style={styles.journeyButtonText}>Arrived Home</Text>
         </Pressable>
       </View>
@@ -200,8 +233,14 @@ export default function StudentDetails() {
       <Text style={styles.sectionTitle}>Student Information</Text>
 
       <View style={styles.detailsCard}>
-        {details.map((item) => (
-          <View key={item.label} style={styles.detailRow}>
+        {details.map((item, index) => (
+          <View
+            key={item.label}
+            style={[
+              styles.detailRow,
+              index === details.length - 1 && styles.detailRowLast,
+            ]}
+          >
             <Text style={styles.detailLabel}>{item.label}</Text>
             <Text style={styles.detailValue}>
               {item.value || "Not provided"}
@@ -210,7 +249,7 @@ export default function StudentDetails() {
         ))}
       </View>
 
-      <View style={{ height: 30 }} />
+      <View style={styles.bottomSpace} />
     </ScrollView>
   );
 }
@@ -218,147 +257,200 @@ export default function StudentDetails() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 30,
   },
-  header: {
-    flexDirection: "row",
+  pressed: {
+    opacity: 0.85,
+  },
+  notFoundHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 56,
+    paddingBottom: 8,
+  },
+  backCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 55,
-    paddingBottom: 22,
-  },
-  headerTitle: {
-    color: "#493B32",
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  backButton: {
-    paddingTop: 55,
+    justifyContent: "center",
   },
   profileCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 22,
+    borderColor: Colors.border,
+    paddingVertical: 26,
+    paddingHorizontal: 20,
     alignItems: "center",
-    marginBottom: 25,
+    marginBottom: 26,
+    ...Shadows.card,
   },
   studentIcon: {
-    width: 75,
-    height: 75,
-    borderRadius: 40,
-    backgroundColor: "#EEF1E9",
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
   studentName: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 21,
-    fontWeight: "bold",
+    fontWeight: "800",
     marginTop: 14,
+    letterSpacing: -0.2,
   },
   studentClass: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     marginTop: 5,
   },
   statusBadge: {
-    backgroundColor: "#EEF1E9",
-    borderRadius: 20,
-    paddingHorizontal: 14,
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 15,
     paddingVertical: 7,
-    marginTop: 13,
+    marginTop: 14,
   },
   statusText: {
-    color: "#74836A",
+    color: Colors.primaryDark,
     fontSize: 12,
-    fontWeight: "bold",
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   sectionTitle: {
-    color: "#493B32",
-    fontSize: 17,
-    fontWeight: "bold",
-    marginBottom: 12,
+    color: Colors.ink,
+    fontSize: 16.5,
+    fontWeight: "800",
+    marginBottom: 13,
+    letterSpacing: -0.1,
   },
   journeyCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 14,
-    marginBottom: 25,
+    borderColor: Colors.border,
+    padding: 15,
+    marginBottom: 26,
+    gap: 10,
+    ...Shadows.card,
   },
   journeyButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 10,
+    borderRadius: Radius.md,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    marginBottom: 10,
   },
-  homeButton: {
-    backgroundColor: "#493B32",
-    marginBottom: 0,
+  journeyButtonSage: {
+    backgroundColor: Colors.primary,
+  },
+  journeyButtonInk: {
+    backgroundColor: Colors.ink,
+  },
+  journeyRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  journeyButtonHalf: {
+    flex: 1,
+    backgroundColor: Colors.primaryTint,
+    borderWidth: 1,
+    borderColor: Colors.primarySoft,
+    borderRadius: Radius.md,
+    paddingVertical: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
   },
   journeyButtonText: {
-    color: "#FFFFFF",
+    color: Colors.surface,
     fontSize: 13,
-    fontWeight: "bold",
+    fontWeight: "700",
+  },
+  journeyButtonTextDark: {
+    color: Colors.ink,
+    fontSize: 11.5,
   },
   detailsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    paddingHorizontal: 16,
+    borderColor: Colors.border,
+    paddingHorizontal: 17,
+    ...Shadows.card,
   },
   detailRow: {
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0E8DD",
+    borderBottomColor: Colors.borderSoft,
+  },
+  detailRowLast: {
+    borderBottomWidth: 0,
   },
   detailLabel: {
-    color: "#79695B",
-    fontSize: 12,
+    color: Colors.muted,
+    fontSize: 11.5,
+    fontWeight: "600",
     marginBottom: 5,
   },
   detailValue: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 14,
     fontWeight: "600",
+    lineHeight: 20,
   },
   empty: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 26,
+    marginTop: -60,
+  },
+  emptyIcon: {
+    width: 74,
+    height: 74,
+    borderRadius: 24,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
   },
   emptyTitle: {
-    color: "#493B32",
-    fontSize: 19,
-    fontWeight: "bold",
-    marginTop: 15,
+    color: Colors.ink,
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     textAlign: "center",
     lineHeight: 20,
     marginTop: 8,
   },
   button: {
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    marginTop: 18,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingHorizontal: 24,
+    paddingVertical: 13,
+    marginTop: 20,
   },
   buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  bottomSpace: {
+    height: 30,
   },
 });

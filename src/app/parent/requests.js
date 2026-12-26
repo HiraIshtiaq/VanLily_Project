@@ -2,9 +2,11 @@ import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Header from "../../components/Header";
 import { AuthContext } from "../../context/AuthContext";
 import { useParent } from "../../hooks/useParent";
 import { useTransport } from "../../hooks/useTransport";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function ParentRequests() {
   const router = useRouter();
@@ -30,36 +32,36 @@ export default function ParentRequests() {
 
   function getStatusColor(status) {
     if (status === "Accepted") {
-      return "#74836A";
+      return Colors.primary;
     }
 
     if (status === "Rejected") {
-      return "#A64B43";
+      return Colors.danger;
     }
 
-    return "#C18A35";
+    return Colors.accent;
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
-
-        <Text style={styles.headerTitle}>My Requests</Text>
-
-        <View style={{ width: 20 }} />
+      <View style={styles.headerWrap}>
+        <Header title="My Requests" onBack={() => router.back()} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.subtitle}>
           Check the status of your transport requests.
         </Text>
 
         {requests.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <FontAwesome name="inbox" size={45} color="#74836A" />
+            <View style={styles.emptyIcon}>
+              <FontAwesome name="inbox" size={28} color={Colors.primary} />
+            </View>
 
             <Text style={styles.emptyTitle}>No Requests Yet</Text>
 
@@ -68,7 +70,10 @@ export default function ParentRequests() {
             </Text>
 
             <Pressable
-              style={styles.findButton}
+              style={({ pressed }) => [
+                styles.findButton,
+                pressed && styles.pressed,
+              ]}
               onPress={() => router.push("/parent/find-drivers")}
             >
               <Text style={styles.findButtonText}>Find Drivers</Text>
@@ -79,7 +84,7 @@ export default function ParentRequests() {
             <View key={request.id} style={styles.card}>
               <View style={styles.topRow}>
                 <View style={styles.iconBox}>
-                  <FontAwesome name="user" size={22} color="#74836A" />
+                  <FontAwesome name="user" size={20} color={Colors.primaryDark} />
                 </View>
 
                 <View style={styles.driverInfo}>
@@ -184,115 +189,135 @@ export default function ParentRequests() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  headerWrap: {
     paddingHorizontal: 20,
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 55,
-    paddingBottom: 20,
+  scroll: {
+    flex: 1,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#493B32",
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
   subtitle: {
-    color: "#79695B",
+    color: Colors.muted,
+    fontSize: 13,
     marginBottom: 18,
+    marginTop: 2,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   emptyContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 25,
+    borderColor: Colors.border,
+    paddingVertical: 36,
+    paddingHorizontal: 26,
     alignItems: "center",
     marginTop: 30,
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 15,
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 15,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.2,
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     textAlign: "center",
     marginTop: 8,
+    fontSize: 13,
     lineHeight: 20,
   },
   findButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    padding: 13,
-    paddingHorizontal: 25,
-    marginTop: 18,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingVertical: 13,
+    paddingHorizontal: 26,
+    marginTop: 20,
   },
   findButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 14,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 16,
-    marginBottom: 15,
+    borderColor: Colors.border,
+    padding: 17,
+    marginBottom: 16,
+    ...Shadows.card,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
   },
   iconBox: {
-    width: 43,
-    height: 43,
-    borderRadius: 24,
-    backgroundColor: "#EEF1E9",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
   driverInfo: {
     flex: 1,
-    marginLeft: 11,
+    marginLeft: 12,
   },
   driverName: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   date: {
-    color: "#79695B",
-    fontSize: 11,
-    marginTop: 5,
+    color: Colors.muted,
+    fontSize: 11.5,
+    marginTop: 4,
   },
   statusBadge: {
-    borderRadius: 20,
+    borderRadius: Radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   statusText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E8D9C5",
+    backgroundColor: Colors.borderSoft,
     marginVertical: 13,
   },
   sectionTitle: {
-    color: "#493B32",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: Colors.ink,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginBottom: 8,
   },
   detail: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     marginTop: 6,
+    lineHeight: 19,
   },
 });

@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { parentChildren } from "../../../data/mockData";
@@ -16,14 +17,16 @@ import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { useParent } from "../../../hooks/useParent";
 import { useTransport } from "../../../hooks/useTransport";
+import { Colors, Radius, Shadows, Typography } from "../../../constants/design";
 
 export default function DriverHome() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useContext(AuthContext);
   const { getDriverStudents } = useDriver();
   const { getDriverRequests } = useTransport();
   const { getDriverChangeRequests } = useParent();
-  const { addNotification } = useNotifications();
+  const { notifyStudentsParents } = useNotifications();
 
   const driver = availableDrivers.find((item) => item.phone === user?.phone);
 
@@ -65,45 +68,33 @@ export default function DriverHome() {
       return;
     }
 
-    const linkedParents = students
-      .filter((student) => student.parentEmail)
-      .filter(
-        (student, index, list) =>
-          list.findIndex(
-            (item) =>
-              item.parentEmail?.toLowerCase() ===
-              student.parentEmail?.toLowerCase(),
-          ) === index,
-      );
+    const sentCount = notifyStudentsParents(students, {
+      title,
+      message,
+      type: "service",
+    });
 
-    if (linkedParents.length === 0) {
+    if (sentCount === 0) {
       Alert.alert(
-        "Parent Accounts Not Linked",
-        "Your assigned students do not have linked parent accounts yet.",
+        "No Students",
+        "You have no assigned students to notify.",
       );
       return;
     }
 
-    linkedParents.forEach((student) => {
-      addNotification({
-        title,
-        message,
-        type: "service",
-        recipientRole: "parent",
-        recipientEmail: student.parentEmail,
-        relatedId: student.id,
-      });
-    });
-
     Alert.alert(
       "Notification Sent",
-      `Your notification has been sent to ${linkedParents.length} assigned parent account(s).`,
+      "Your notification has been sent to the parents of your assigned students.",
     );
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View>
           <Text style={styles.greeting}>Welcome back,</Text>
           <Text style={styles.name}>
@@ -112,32 +103,46 @@ export default function DriverHome() {
           <Text style={styles.subtitle}>Here is your daily overview.</Text>
         </View>
 
-        <View style={styles.profileIcon}>
-          <FontAwesome name="user" size={25} color="#74836A" />
-        </View>
+        <Pressable
+          style={({ pressed }) => [
+            styles.profileIcon,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push("/driver/(tabs)/profile")}
+        >
+          <FontAwesome name="user" size={20} color={Colors.primaryDark} />
+        </Pressable>
       </View>
 
       {driver ? (
         <View style={styles.vanCard}>
           <View style={styles.vanIcon}>
-            <FontAwesome name="bus" size={25} color="#74836A" />
+            <FontAwesome name="bus" size={22} color={Colors.primaryDark} />
           </View>
 
           <View style={styles.vanInfo}>
-            <Text style={styles.vanLabel}>Your Van</Text>
+            <Text style={styles.vanLabel}>YOUR VAN</Text>
             <Text style={styles.vanName}>{driver.van}</Text>
             <Text style={styles.vanPhone}>{driver.phone}</Text>
           </View>
 
-          <FontAwesome name="check-circle" size={21} color="#74836A" />
+          <View style={styles.vanStatus}>
+            <FontAwesome name="check-circle" size={20} color={Colors.primary} />
+            <Text style={styles.vanStatusText}>Active</Text>
+          </View>
         </View>
       ) : (
         <View style={styles.warningCard}>
-          <Text style={styles.warningTitle}>Driver Profile Not Linked</Text>
-          <Text style={styles.warningText}>
-            Your account phone number must match an available driver's phone
-            number.
-          </Text>
+          <View style={styles.warningIcon}>
+            <FontAwesome name="exclamation-triangle" size={18} color={Colors.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.warningTitle}>Driver Profile Not Linked</Text>
+            <Text style={styles.warningText}>
+              Your account phone number must match an available driver’s phone
+              number.
+            </Text>
+          </View>
         </View>
       )}
 
@@ -146,15 +151,15 @@ export default function DriverHome() {
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
           <View style={styles.statIcon}>
-            <FontAwesome name="users" size={20} color="#74836A" />
+            <FontAwesome name="users" size={18} color={Colors.primaryDark} />
           </View>
           <Text style={styles.statNumber}>{students.length}</Text>
           <Text style={styles.statLabel}>Total Students</Text>
         </View>
 
         <View style={styles.statCard}>
-          <View style={styles.requestIcon}>
-            <FontAwesome name="envelope" size={19} color="#C18A35" />
+          <View style={[styles.statIcon, styles.statIconAmber]}>
+            <FontAwesome name="envelope" size={17} color={Colors.accent} />
           </View>
           <Text style={styles.statNumber}>{totalPendingRequests}</Text>
           <Text style={styles.statLabel}>Pending Requests</Text>
@@ -163,71 +168,96 @@ export default function DriverHome() {
 
       <Text style={styles.sectionTitle}>Service Updates</Text>
 
-      <Pressable
-        style={styles.serviceButton}
-        onPress={() =>
-          sendServiceNotification(
-            "Service Started",
-            "The van service has started for today.",
-          )
-        }
-      >
-        <FontAwesome name="play-circle" size={20} color="#FFFFFF" />
-        <Text style={styles.serviceButtonText}>Start Service</Text>
-      </Pressable>
+      <View style={styles.serviceGrid}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.serviceButton,
+            styles.serviceStart,
+            pressed && styles.pressed,
+          ]}
+          onPress={() =>
+            sendServiceNotification(
+              "Service Started",
+              "The van service has started for today.",
+            )
+          }
+        >
+          <FontAwesome name="play-circle" size={20} color={Colors.surface} />
+          <Text style={styles.serviceButtonText}>Start Service</Text>
+        </Pressable>
 
-      <Pressable
-        style={[styles.serviceButton, styles.lateButton]}
-        onPress={() =>
-          sendServiceNotification(
-            "Running Late",
-            "Your child's van is running late. We apologize for the inconvenience.",
-          )
-        }
-      >
-        <FontAwesome name="clock-o" size={20} color="#FFFFFF" />
-        <Text style={styles.serviceButtonText}>Running Late</Text>
-      </Pressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.serviceButton,
+            styles.serviceLate,
+            pressed && styles.pressed,
+          ]}
+          onPress={() =>
+            sendServiceNotification(
+              "Running Late",
+              "Your child's van is running late. We apologize for the inconvenience.",
+            )
+          }
+        >
+          <FontAwesome name="clock-o" size={20} color={Colors.surface} />
+          <Text style={styles.serviceButtonText}>Running Late</Text>
+        </Pressable>
 
-      <Pressable
-        style={[styles.serviceButton, styles.endButton]}
-        onPress={() =>
-          sendServiceNotification(
-            "Service Ended",
-            "The van service has ended for today.",
-          )
-        }
-      >
-        <FontAwesome name="stop-circle" size={20} color="#FFFFFF" />
-        <Text style={styles.serviceButtonText}>End Service</Text>
-      </Pressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.serviceButton,
+            styles.serviceEnd,
+            pressed && styles.pressed,
+          ]}
+          onPress={() =>
+            sendServiceNotification(
+              "Service Ended",
+              "The van service has ended for today.",
+            )
+          }
+        >
+          <FontAwesome name="stop-circle" size={20} color={Colors.surface} />
+          <Text style={styles.serviceButtonText}>End Service</Text>
+        </Pressable>
+      </View>
 
       <Text style={styles.sectionTitle}>Quick Actions</Text>
 
       <Pressable
-        style={styles.actionCard}
+        style={({ pressed }) => [
+          styles.actionCard,
+          pressed && styles.cardPressed,
+        ]}
         onPress={() => router.push("/driver/requests")}
       >
         <View style={styles.actionIcon}>
-          <FontAwesome name="user-plus" size={21} color="#74836A" />
+          <FontAwesome name="user-plus" size={19} color={Colors.primaryDark} />
         </View>
 
         <View style={styles.actionInfo}>
           <Text style={styles.actionTitle}>Student Requests</Text>
           <Text style={styles.actionSubtitle}>
             Review and manage parent requests
+            {totalPendingRequests > 0
+              ? ` · ${totalPendingRequests} pending`
+              : ""}
           </Text>
         </View>
 
-        <FontAwesome name="angle-right" size={22} color="#79695B" />
+        <View style={styles.actionChevron}>
+          <FontAwesome name="angle-right" size={15} color={Colors.primaryDark} />
+        </View>
       </Pressable>
 
       <Pressable
-        style={styles.actionCard}
+        style={({ pressed }) => [
+          styles.actionCard,
+          pressed && styles.cardPressed,
+        ]}
         onPress={() => router.push("/driver/students")}
       >
-        <View style={styles.actionIcon}>
-          <FontAwesome name="users" size={21} color="#74836A" />
+        <View style={[styles.actionIcon, styles.actionIconAmber]}>
+          <FontAwesome name="users" size={19} color={Colors.accent} />
         </View>
 
         <View style={styles.actionInfo}>
@@ -235,7 +265,9 @@ export default function DriverHome() {
           <Text style={styles.actionSubtitle}>View your assigned students</Text>
         </View>
 
-        <FontAwesome name="angle-right" size={22} color="#79695B" />
+        <View style={styles.actionChevron}>
+          <FontAwesome name="angle-right" size={15} color={Colors.primaryDark} />
+        </View>
       </Pressable>
 
       <View style={styles.bottomSpace} />
@@ -246,195 +278,251 @@ export default function DriverHome() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 55,
-    paddingBottom: 25,
+    paddingBottom: 22,
   },
   greeting: {
-    color: "#79695B",
+    ...Typography.caption,
     fontSize: 14,
+    fontWeight: "500",
   },
   name: {
-    color: "#493B32",
-    fontSize: 24,
-    fontWeight: "bold",
-    marginTop: 4,
+    fontSize: 26,
+    fontWeight: "800",
+    color: Colors.ink,
+    marginTop: 3,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    color: "#79695B",
-    fontSize: 13,
-    marginTop: 6,
+    ...Typography.caption,
+    fontSize: 12.5,
+    marginTop: 5,
   },
   profileIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 25,
-    backgroundColor: "#EEF1E9",
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.border,
     justifyContent: "center",
     alignItems: "center",
   },
+  pressed: {
+    opacity: 0.8,
+  },
+  cardPressed: {
+    transform: [{ scale: 0.985 }],
+  },
   vanCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 16,
+    borderColor: Colors.border,
+    padding: 17,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 25,
+    marginBottom: 26,
+    ...Shadows.card,
   },
   vanIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#EEF1E9",
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
   vanInfo: {
     flex: 1,
-    marginLeft: 13,
+    marginLeft: 14,
   },
   vanLabel: {
-    color: "#79695B",
-    fontSize: 12,
+    color: Colors.faint,
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
   vanName: {
-    color: "#493B32",
-    fontWeight: "bold",
+    color: Colors.ink,
+    fontWeight: "800",
     fontSize: 17,
-    marginTop: 3,
+    marginTop: 4,
+    letterSpacing: -0.1,
   },
   vanPhone: {
-    color: "#79695B",
-    fontSize: 12,
-    marginTop: 3,
+    color: Colors.muted,
+    fontSize: 12.5,
+    marginTop: 4,
+  },
+  vanStatus: {
+    alignItems: "center",
+    gap: 4,
+  },
+  vanStatusText: {
+    color: Colors.primaryDark,
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
   },
   warningCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 16,
-    marginBottom: 25,
+    borderColor: Colors.border,
+    padding: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    marginBottom: 26,
+    ...Shadows.card,
+  },
+  warningIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: Colors.accentSoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   warningTitle: {
-    color: "#493B32",
-    fontWeight: "bold",
-    fontSize: 15,
+    color: Colors.ink,
+    fontWeight: "800",
+    fontSize: 14.5,
   },
   warningText: {
-    color: "#79695B",
-    fontSize: 13,
-    marginTop: 6,
-    lineHeight: 19,
+    color: Colors.muted,
+    fontSize: 12.5,
+    marginTop: 4,
+    lineHeight: 18,
   },
   sectionTitle: {
-    color: "#493B32",
-    fontSize: 18,
-    fontWeight: "bold",
+    fontSize: 17,
+    fontWeight: "800",
+    color: Colors.ink,
     marginBottom: 14,
+    letterSpacing: -0.2,
   },
   statsRow: {
     flexDirection: "row",
     gap: 12,
-    marginBottom: 27,
+    marginBottom: 28,
   },
   statCard: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 16,
+    ...Shadows.card,
   },
   statIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: "#EEF1E9",
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 14,
   },
-  requestIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: "#F8F0E2",
-    alignItems: "center",
-    justifyContent: "center",
+  statIconAmber: {
+    backgroundColor: Colors.accentSoft,
   },
   statNumber: {
-    color: "#493B32",
-    fontSize: 25,
-    fontWeight: "bold",
-    marginTop: 12,
+    color: Colors.ink,
+    fontSize: 27,
+    fontWeight: "800",
+    letterSpacing: -0.5,
   },
   statLabel: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 12,
     marginTop: 4,
+    fontWeight: "500",
+  },
+  serviceGrid: {
+    gap: 10,
+    marginBottom: 28,
   },
   serviceButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 11,
+    borderRadius: Radius.md,
     padding: 15,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    marginBottom: 10,
   },
-  lateButton: {
-    backgroundColor: "#C18A35",
+  serviceStart: {
+    backgroundColor: Colors.primary,
   },
-  endButton: {
-    backgroundColor: "#A64B43",
+  serviceLate: {
+    backgroundColor: Colors.accent,
+  },
+  serviceEnd: {
+    backgroundColor: Colors.danger,
   },
   serviceButtonText: {
-    color: "#FFFFFF",
+    color: Colors.surface,
     fontSize: 14,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   actionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 15,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 12,
+    ...Shadows.card,
   },
   actionIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 11,
-    backgroundColor: "#EEF1E9",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
+  actionIconAmber: {
+    backgroundColor: Colors.accentSoft,
+  },
   actionInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 13,
   },
   actionTitle: {
-    color: "#493B32",
-    fontSize: 14,
-    fontWeight: "bold",
+    color: Colors.ink,
+    fontSize: 14.5,
+    fontWeight: "700",
   },
   actionSubtitle: {
-    color: "#79695B",
-    fontSize: 11,
-    marginTop: 5,
+    color: Colors.muted,
+    fontSize: 11.5,
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  actionChevron: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   bottomSpace: {
-    height: 100,
+    height: 110,
   },
 });

@@ -1,16 +1,23 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Colors, Radius, Shadows } from "../../constants/design";
 import { AuthContext } from "../../context/AuthContext";
 import { useNotifications } from "../../hooks/useNotifications";
 
 export default function ParentNotifications() {
   const { user } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
 
   const { getUserNotifications, markAsRead, markAllAsRead } =
     useNotifications();
 
-  const notifications = getUserNotifications("parent", user?.email);
+  const notifications = getUserNotifications(
+    "parent",
+    user?.email,
+    user?.phone,
+  );
 
   const unreadCount = notifications.filter(
     (notification) => !notification.isRead,
@@ -23,6 +30,12 @@ export default function ParentNotifications() {
     return "bell";
   }
 
+  function getIconBg(type) {
+    if (type === "service") return Colors.accentSoft;
+    if (type === "absence") return Colors.dangerSoft;
+    return Colors.primarySoft;
+  }
+
   function formatTime(date) {
     return new Date(date).toLocaleString([], {
       day: "numeric",
@@ -33,17 +46,21 @@ export default function ParentNotifications() {
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View>
           <Text style={styles.heading}>Notifications</Text>
           <Text style={styles.subtitle}>
-            Updates about your child's transport.
+            Updates about your child’s transport.
           </Text>
         </View>
 
         <View style={styles.headerIcon}>
-          <FontAwesome name="bell" size={23} color="#74836A" />
+          <FontAwesome name="bell" size={20} color={Colors.primaryDark} />
         </View>
       </View>
 
@@ -55,44 +72,68 @@ export default function ParentNotifications() {
           </Text>
         </View>
 
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>{unreadCount}</Text>
+        <View
+          style={[
+            styles.countBadge,
+            unreadCount > 0 && styles.countBadgeActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.countText,
+              unreadCount > 0 && styles.countTextActive,
+            ]}
+          >
+            {unreadCount}
+          </Text>
         </View>
       </View>
 
       {unreadCount > 0 && (
         <Pressable
-          style={styles.markAllButton}
-          onPress={() => markAllAsRead("parent", user?.email)}
+          style={({ pressed }) => [
+            styles.markAllButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => markAllAsRead("parent", user?.email, user?.phone)}
+          hitSlop={6}
         >
-          <FontAwesome name="check-double" size={14} color="#74836A" />
+          <FontAwesome name="check" size={13} color={Colors.primaryDark} />
           <Text style={styles.markAllText}>Mark all as read</Text>
         </Pressable>
       )}
 
       {notifications.length === 0 ? (
         <View style={styles.emptyCard}>
-          <FontAwesome name="bell-o" size={35} color="#74836A" />
+          <View style={styles.emptyIcon}>
+            <FontAwesome name="bell-o" size={30} color={Colors.primary} />
+          </View>
           <Text style={styles.emptyTitle}>No Notifications Yet</Text>
           <Text style={styles.emptyText}>
-            Your child's pickup, arrival and transport updates will appear here.
+            Your child’s pickup, arrival and transport updates will appear here.
           </Text>
         </View>
       ) : (
         notifications.map((notification) => (
           <Pressable
             key={notification.id}
-            style={[
+            style={({ pressed }) => [
               styles.notificationCard,
               !notification.isRead && styles.unreadCard,
+              pressed && styles.pressed,
             ]}
             onPress={() => markAsRead(notification.id)}
           >
-            <View style={styles.notificationIcon}>
+            <View
+              style={[
+                styles.notificationIcon,
+                { backgroundColor: getIconBg(notification.type) },
+              ]}
+            >
               <FontAwesome
                 name={getIcon(notification.type)}
-                size={20}
-                color="#74836A"
+                size={18}
+                color={Colors.primaryDark}
               />
             </View>
 
@@ -122,99 +163,113 @@ export default function ParentNotifications() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 55,
-    paddingBottom: 25,
+    paddingBottom: 22,
   },
   heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 26,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 12,
-    color: "#79695B",
+    fontSize: 12.5,
+    color: Colors.muted,
     marginTop: 6,
   },
   headerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 25,
-    backgroundColor: "#EEF1E9",
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
   summaryCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 13,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 16,
+    borderColor: Colors.border,
+    padding: 17,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 15,
+    marginBottom: 14,
+    ...Shadows.card,
   },
   summaryTitle: {
     fontSize: 15,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontWeight: "700",
+    color: Colors.ink,
   },
   summarySubtitle: {
     fontSize: 12,
-    color: "#79695B",
-    marginTop: 5,
+    color: Colors.muted,
+    marginTop: 4,
   },
   countBadge: {
-    width: 35,
-    height: 35,
+    width: 36,
+    height: 36,
     borderRadius: 18,
-    backgroundColor: "#EEF1E9",
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
+  countBadgeActive: {
+    backgroundColor: Colors.primary,
+  },
   countText: {
     fontSize: 15,
-    fontWeight: "bold",
-    color: "#74836A",
+    fontWeight: "800",
+    color: Colors.primaryDark,
+  },
+  countTextActive: {
+    color: Colors.surface,
+  },
+  pressed: {
+    opacity: 0.8,
   },
   markAllButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    marginBottom: 15,
+    marginBottom: 14,
     gap: 7,
+    paddingRight: 4,
   },
   markAllText: {
-    color: "#74836A",
-    fontSize: 12,
-    fontWeight: "600",
+    color: Colors.primaryDark,
+    fontSize: 12.5,
+    fontWeight: "700",
   },
   notificationCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 13,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 15,
     flexDirection: "row",
     alignItems: "flex-start",
     marginBottom: 12,
+    ...Shadows.card,
   },
   unreadCard: {
-    borderColor: "#74836A",
-    backgroundColor: "#FBFCF9",
+    borderColor: Colors.primary,
+    backgroundColor: Colors.surfaceTint,
   },
   notificationIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 12,
-    backgroundColor: "#EEF1E9",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -228,49 +283,61 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   notificationTitle: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 14,
-    fontWeight: "bold",
+    fontWeight: "700",
     flex: 1,
   },
   unreadDot: {
     width: 8,
     height: 8,
-    borderRadius: 5,
-    backgroundColor: "#74836A",
+    borderRadius: 4,
+    backgroundColor: Colors.primary,
     marginLeft: 8,
   },
   message: {
-    color: "#79695B",
-    fontSize: 12,
+    color: Colors.muted,
+    fontSize: 12.5,
     lineHeight: 19,
     marginTop: 6,
   },
   time: {
-    color: "#A39485",
-    fontSize: 10,
+    color: Colors.faint,
+    fontSize: 10.5,
     marginTop: 9,
+    fontWeight: "500",
   },
   emptyCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 30,
+    borderColor: Colors.border,
+    paddingVertical: 38,
+    paddingHorizontal: 28,
     alignItems: "center",
-    marginTop: 10,
+    marginTop: 14,
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 66,
+    height: 66,
+    borderRadius: 22,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 15,
   },
   emptyTitle: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 17,
-    fontWeight: "bold",
-    marginTop: 15,
+    fontWeight: "700",
+    letterSpacing: -0.2,
   },
   emptyText: {
-    color: "#79695B",
-    fontSize: 12,
+    color: Colors.muted,
+    fontSize: 12.5,
     textAlign: "center",
-    lineHeight: 19,
+    lineHeight: 20,
     marginTop: 7,
   },
 });

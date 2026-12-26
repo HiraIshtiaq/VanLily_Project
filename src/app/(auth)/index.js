@@ -1,49 +1,63 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function Welcome() {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F6F0E6" />
+    <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
-      <View style={styles.logoContainer}>
+      <View style={styles.brandRow}>
         <View style={styles.logo}>
-          <FontAwesome name="bus" size={38} color="#FFFFFF" />
+          <FontAwesome name="bus" size={26} color={Colors.surface} />
         </View>
-
         <Text style={styles.appName}>VanLily</Text>
-        <Text style={styles.tagline}>Every journey, a little safer.</Text>
       </View>
 
-      <View style={styles.illustration}>
-        <FontAwesome name="bus" size={105} color="#74836A" />
+      <View style={styles.hero}>
+        <View style={styles.heroCircleLarge} />
+        <View style={styles.heroCircleSmall} />
 
-        <View style={styles.smallCircle}>
-          <FontAwesome name="map-marker" size={25} color="#FFFFFF" />
+        <View style={styles.busBadge}>
+          <FontAwesome name="bus" size={46} color={Colors.ink} />
         </View>
+
+        <View style={styles.routeDotLeft} />
+        <View style={styles.routeDotRight} />
       </View>
 
       <View style={styles.content}>
+        <Text style={styles.tagline}>Every journey, a little safer.</Text>
         <Text style={styles.heading}>Welcome to VanLily</Text>
 
         <Text style={styles.description}>
-          A simple and reliable way to stay connected with your child's school
+          A simple and reliable way to stay connected with your child’s school
           van journey.
         </Text>
 
         <Pressable
-          style={styles.loginButton}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed && styles.pressed,
+          ]}
           onPress={() => router.push("/(auth)/login")}
         >
-          <Text style={styles.loginText}>Login</Text>
+          <Text style={styles.primaryButtonText}>Login</Text>
+          <FontAwesome name="arrow-right" size={15} color={Colors.surface} />
         </Pressable>
 
         <Pressable
-          style={styles.signupButton}
+          style={({ pressed }) => [
+            styles.secondaryButton,
+            pressed && styles.pressed,
+          ]}
           onPress={() => router.push("/(auth)/signup")}
         >
-          <Text style={styles.signupText}>Create Account</Text>
+          <Text style={styles.secondaryButtonText}>Create Account</Text>
         </Pressable>
 
         <Text style={styles.footer}>Safe rides. Happy families.</Text>
@@ -55,115 +69,172 @@ export default function Welcome() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
-    paddingHorizontal: 25,
+    backgroundColor: Colors.background,
+    paddingHorizontal: 26,
     justifyContent: "space-between",
-    paddingTop: 65,
     paddingBottom: 30,
   },
 
-  logoContainer: {
+  brandRow: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 11,
+    alignSelf: "flex-start",
   },
 
   logo: {
-    width: 65,
-    height: 65,
-    backgroundColor: "#493B32",
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    backgroundColor: Colors.ink,
+    borderRadius: 13,
     justifyContent: "center",
     alignItems: "center",
   },
 
   appName: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 12,
+    fontSize: 21,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: 0.2,
   },
 
-  tagline: {
-    fontSize: 14,
-    color: "#79695B",
-    marginTop: 5,
-  },
-
-  illustration: {
-    height: 190,
-    backgroundColor: "#E8D9C5",
-    borderRadius: 28,
+  hero: {
+    height: 210,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.primaryTint,
+    borderWidth: 1,
+    borderColor: Colors.border,
     justifyContent: "center",
     alignItems: "center",
-    position: "relative",
+    overflow: "hidden",
+    ...Shadows.card,
   },
 
-  smallCircle: {
+  heroCircleLarge: {
     position: "absolute",
-    right: 65,
-    top: 35,
-    width: 43,
-    height: 43,
-    backgroundColor: "#D9A36A",
-    borderRadius: 22,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: Colors.primarySoft,
+    top: -70,
+    right: -50,
+  },
+
+  heroCircleSmall: {
+    position: "absolute",
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: Colors.accentSoft,
+    bottom: -25,
+    left: -20,
+  },
+
+  busBadge: {
+    width: 110,
+    height: 110,
+    borderRadius: 32,
+    backgroundColor: Colors.surface,
     justifyContent: "center",
     alignItems: "center",
+    ...Shadows.raised,
+  },
+
+  routeDotLeft: {
+    position: "absolute",
+    left: 34,
+    top: 40,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.primary,
+  },
+
+  routeDotRight: {
+    position: "absolute",
+    right: 34,
+    bottom: 40,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.accent,
   },
 
   content: {
     alignItems: "center",
   },
 
+  tagline: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: Colors.primaryDark,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 8,
+  },
+
   heading: {
-    fontSize: 26,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 30,
+    fontWeight: "800",
+    color: Colors.ink,
     textAlign: "center",
+    letterSpacing: -0.4,
   },
 
   description: {
     fontSize: 15,
-    color: "#79695B",
+    color: Colors.muted,
     textAlign: "center",
     lineHeight: 23,
     marginTop: 12,
-    marginBottom: 28,
+    marginBottom: 30,
+    maxWidth: 300,
   },
 
-  loginButton: {
+  primaryButton: {
     width: "100%",
-    height: 54,
-    backgroundColor: "#493B32",
-    borderRadius: 14,
+    height: 56,
+    backgroundColor: Colors.ink,
+    borderRadius: Radius.md,
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
+    gap: 10,
+    ...Shadows.card,
   },
 
-  loginText: {
-    color: "#FFFFFF",
+  pressed: {
+    opacity: 0.85,
+  },
+
+  primaryButtonText: {
+    color: Colors.surface,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 
-  signupButton: {
+  secondaryButton: {
     width: "100%",
-    height: 54,
+    height: 56,
     borderWidth: 1.5,
-    borderColor: "#493B32",
-    borderRadius: 14,
+    borderColor: Colors.ink,
+    borderRadius: Radius.md,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 13,
+    backgroundColor: Colors.surface,
   },
 
-  signupText: {
-    color: "#493B32",
+  secondaryButtonText: {
+    color: Colors.ink,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 
   footer: {
-    color: "#79695B",
+    color: Colors.faint,
     fontSize: 12,
-    marginTop: 25,
+    marginTop: 28,
+    letterSpacing: 0.3,
   },
 });

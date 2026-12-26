@@ -8,12 +8,15 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFee } from "../../../hooks/useFee";
 import { useParent } from "../../../hooks/useParent";
+import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function ParentFees() {
   const { childrenList } = useParent();
   const { fees, submitFee } = useFee();
+  const insets = useSafeAreaInsets();
   const [refresh, setRefresh] = useState(false);
 
   const currentMonth = new Date().toLocaleDateString("en-US", {
@@ -45,15 +48,22 @@ export default function ParentFees() {
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Text style={styles.title}>Fee Management</Text>
         <Text style={styles.subtitle}>
-          Submit and track your children's van fees
+          Submit and track your children’s van fees
         </Text>
       </View>
 
       <View style={styles.summaryCard}>
+        <View style={styles.summaryIcon}>
+          <FontAwesome name="money" size={20} color={Colors.onDarkMuted} />
+        </View>
         <Text style={styles.summaryLabel}>Total Outstanding Fees</Text>
         <Text style={styles.summaryAmount}>
           Rs. {totalPending.toLocaleString("en-PK")}
@@ -61,7 +71,7 @@ export default function ParentFees() {
         <Text style={styles.summaryNote}>Unpaid and awaiting confirmation</Text>
       </View>
 
-      <Text style={styles.sectionTitle}>Children's Fees</Text>
+      <Text style={styles.sectionTitle}>Children’s Fees</Text>
 
       {childrenList.map((child) => {
         const childFees = fees.filter(
@@ -76,7 +86,7 @@ export default function ParentFees() {
           <View key={child.id} style={styles.feeCard}>
             <View style={styles.childHeader}>
               <View style={styles.avatar}>
-                <FontAwesome name="user" size={20} color="#74836A" />
+                <FontAwesome name="user" size={18} color={Colors.primaryDark} />
               </View>
 
               <View style={styles.childInfo}>
@@ -96,7 +106,7 @@ export default function ParentFees() {
 
                 <View style={styles.detailRow}>
                   <Text style={styles.label}>Amount</Text>
-                  <Text style={styles.value}>
+                  <Text style={[styles.value, styles.amountValue]}>
                     Rs. {Number(latestFee.amount).toLocaleString("en-PK")}
                   </Text>
                 </View>
@@ -110,20 +120,31 @@ export default function ParentFees() {
 
                 <View style={styles.detailRow}>
                   <Text style={styles.label}>Status</Text>
-                  <Text
+                  <View
                     style={[
-                      styles.status,
+                      styles.statusPill,
                       latestFee.status === "Paid"
-                        ? styles.paid
+                        ? styles.statusPillPaid
                         : latestFee.status === "Pending Confirmation"
-                          ? styles.confirmation
-                          : styles.unpaid,
+                          ? styles.statusPillPending
+                          : styles.statusPillUnpaid,
                     ]}
                   >
-                    {latestFee.status === "Pending"
-                      ? "Unpaid"
-                      : latestFee.status}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.status,
+                        latestFee.status === "Paid"
+                          ? styles.paid
+                          : latestFee.status === "Pending Confirmation"
+                            ? styles.confirmation
+                            : styles.unpaid,
+                      ]}
+                    >
+                      {latestFee.status === "Pending"
+                        ? "Unpaid"
+                        : latestFee.status}
+                    </Text>
+                  </View>
                 </View>
 
                 {latestFee.paidDate ? (
@@ -134,35 +155,51 @@ export default function ParentFees() {
                 ) : null}
 
                 {latestFee.status === "Paid" ? (
-                  <View style={styles.messageBox}>
+                  <View style={[styles.messageBox, styles.messagePaid]}>
                     <FontAwesome
                       name="check-circle"
                       size={16}
-                      color="#74836A"
+                      color={Colors.primaryDark}
                     />
                     <Text style={styles.messageText}>
                       Fee already paid. No further payment is required.
                     </Text>
                   </View>
                 ) : latestFee.status === "Pending Confirmation" ? (
-                  <View style={styles.messageBox}>
-                    <FontAwesome name="clock-o" size={16} color="#C18A35" />
+                  <View style={[styles.messageBox, styles.messagePending]}>
+                    <FontAwesome
+                      name="clock-o"
+                      size={16}
+                      color={Colors.accent}
+                    />
                     <Text style={styles.messageText}>
                       Payment submitted. Waiting for driver confirmation.
                     </Text>
                   </View>
                 ) : (
                   <Pressable
-                    style={styles.submitButton}
+                    style={({ pressed }) => [
+                      styles.submitButton,
+                      pressed && styles.pressed,
+                    ]}
                     onPress={() => handleSubmit(child, latestFee)}
                   >
+                    <FontAwesome
+                      name="credit-card"
+                      size={15}
+                      color={Colors.surface}
+                    />
                     <Text style={styles.submitText}>Submit Payment</Text>
                   </Pressable>
                 )}
               </>
             ) : (
               <View style={styles.messageBox}>
-                <FontAwesome name="info-circle" size={16} color="#79695B" />
+                <FontAwesome
+                  name="info-circle"
+                  size={16}
+                  color={Colors.muted}
+                />
                 <Text style={styles.messageText}>
                   No fee record yet. A fee will appear here after the driver
                   accepts the transport request.
@@ -172,6 +209,7 @@ export default function ParentFees() {
           </View>
         );
       })}
+      <View style={styles.bottomSpace} />
     </ScrollView>
   );
 }
@@ -179,141 +217,194 @@ export default function ParentFees() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   header: {
-    paddingTop: 55,
     paddingBottom: 22,
   },
   title: {
-    fontSize: 23,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 25,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: "#79695B",
-    marginTop: 6,
+    color: Colors.muted,
+    marginTop: 7,
   },
   summaryCard: {
-    backgroundColor: "#493B32",
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 25,
+    backgroundColor: Colors.ink,
+    borderRadius: Radius.lg,
+    padding: 22,
+    marginBottom: 26,
+    ...Shadows.raised,
+  },
+  summaryIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
   },
   summaryLabel: {
     fontSize: 13,
-    color: "#E8D9C5",
+    color: Colors.onDarkMuted,
+    fontWeight: "500",
   },
   summaryAmount: {
-    fontSize: 27,
-    fontWeight: "bold",
-    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "800",
+    color: Colors.surface,
     marginTop: 8,
+    letterSpacing: -0.5,
   },
   summaryNote: {
-    fontSize: 11,
-    color: "#E8D9C5",
-    marginTop: 5,
+    fontSize: 11.5,
+    color: Colors.onDarkMuted,
+    marginTop: 6,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 17,
+    fontWeight: "800",
+    color: Colors.ink,
     marginBottom: 14,
+    letterSpacing: -0.2,
   },
   feeCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 16,
-    marginBottom: 15,
+    marginBottom: 16,
+    ...Shadows.card,
   },
   childHeader: {
     flexDirection: "row",
     alignItems: "center",
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#EEF1E9",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
   },
   childInfo: {
     flex: 1,
-    marginLeft: 10,
+    marginLeft: 11,
   },
   childName: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.ink,
   },
   school: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.muted,
     marginTop: 3,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E8D9C5",
+    backgroundColor: Colors.borderSoft,
     marginVertical: 14,
   },
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 12,
+    alignItems: "center",
+    marginBottom: 11,
   },
   label: {
-    fontSize: 12,
-    color: "#79695B",
+    fontSize: 12.5,
+    color: Colors.muted,
   },
   value: {
-    fontSize: 12,
-    color: "#493B32",
-    fontWeight: "bold",
+    fontSize: 12.5,
+    color: Colors.ink,
+    fontWeight: "600",
+  },
+  amountValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.primaryDark,
+  },
+  statusPill: {
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusPillPaid: {
+    backgroundColor: Colors.primarySoft,
+  },
+  statusPillPending: {
+    backgroundColor: Colors.accentSoft,
+  },
+  statusPillUnpaid: {
+    backgroundColor: Colors.dangerSoft,
   },
   status: {
-    fontSize: 12,
-    fontWeight: "bold",
+    fontSize: 11,
+    fontWeight: "700",
   },
   paid: {
-    color: "#74836A",
+    color: Colors.primaryDark,
   },
   unpaid: {
-    color: "#A64B43",
+    color: Colors.danger,
   },
   confirmation: {
-    color: "#C18A35",
+    color: Colors.accent,
   },
   submitButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 10,
-    padding: 13,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 14,
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    marginTop: 5,
+    gap: 9,
+    marginTop: 8,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   submitText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 13,
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 14,
   },
   messageBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EEF1E9",
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: Colors.primarySoft,
+    padding: 13,
+    borderRadius: Radius.sm,
     marginTop: 12,
-    gap: 8,
+    gap: 9,
+  },
+  messagePaid: {
+    backgroundColor: Colors.primarySoft,
+  },
+  messagePending: {
+    backgroundColor: Colors.accentSoft,
   },
   messageText: {
     flex: 1,
-    color: "#493B32",
-    fontSize: 11,
+    color: Colors.ink,
+    fontSize: 12,
     lineHeight: 17,
+    fontWeight: "500",
+  },
+  bottomSpace: {
+    height: 30,
   },
 });

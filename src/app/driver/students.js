@@ -1,11 +1,19 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useContext } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import Header from "../../components/Header";
 import { AuthContext } from "../../context/AuthContext";
 import { availableDrivers } from "../../data/drivers";
 import { parentChildren } from "../../data/mockData";
 import { useDriver } from "../../hooks/useDriver";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function DriverStudents() {
   const router = useRouter();
@@ -32,24 +40,33 @@ export default function DriverStudents() {
     ),
   ];
 
+  function getStatusColor(status) {
+    if (status === "Arrived") return Colors.primary;
+    if (status === "Absent") return Colors.danger;
+    if (status === "Approaching") return Colors.accent;
+    return Colors.muted;
+  }
+
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
-
-        <Text style={styles.title}>My Students</Text>
-
-        <View style={{ width: 20 }} />
+      <View style={styles.headerWrap}>
+        <Header
+          title="My Students"
+          subtitle="Students assigned to your van"
+          onBack={() => router.back()}
+        />
       </View>
 
-      <Text style={styles.subtitle}>Students assigned to your van</Text>
-
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {students.length === 0 ? (
           <View style={styles.empty}>
-            <FontAwesome name="users" size={42} color="#74836A" />
+            <View style={styles.emptyIcon}>
+              <FontAwesome name="users" size={26} color={Colors.primary} />
+            </View>
             <Text style={styles.emptyTitle}>No Students Yet</Text>
             <Text style={styles.emptyText}>
               Students will appear here when you accept their transport
@@ -57,7 +74,10 @@ export default function DriverStudents() {
             </Text>
 
             <Pressable
-              style={styles.button}
+              style={({ pressed }) => [
+                styles.button,
+                pressed && styles.pressed,
+              ]}
               onPress={() => router.push("/driver/requests")}
             >
               <Text style={styles.buttonText}>View Requests</Text>
@@ -67,7 +87,10 @@ export default function DriverStudents() {
           students.map((student) => (
             <Pressable
               key={student.id}
-              style={styles.card}
+              style={({ pressed }) => [
+                styles.card,
+                pressed && styles.cardPressed,
+              ]}
               onPress={() =>
                 router.push({
                   pathname: "/driver/student/[id]",
@@ -76,7 +99,11 @@ export default function DriverStudents() {
               }
             >
               <View style={styles.studentIcon}>
-                <FontAwesome name="child" size={22} color="#74836A" />
+                <FontAwesome
+                  name="child"
+                  size={20}
+                  color={Colors.primaryDark}
+                />
               </View>
 
               <View style={styles.studentInfo}>
@@ -85,7 +112,16 @@ export default function DriverStudents() {
                 <Text style={styles.detail}>{student.className}</Text>
               </View>
 
-              <FontAwesome name="angle-right" size={22} color="#79695B" />
+              {student.status ? (
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: getStatusColor(student.status) },
+                  ]}
+                />
+              ) : null}
+
+              <FontAwesome name="angle-right" size={20} color={Colors.faint} />
             </Pressable>
           ))
         )}
@@ -99,89 +135,106 @@ export default function DriverStudents() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  headerWrap: {
     paddingHorizontal: 20,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 55,
-    paddingBottom: 18,
+  scroll: {
+    flex: 1,
   },
-  title: {
-    color: "#493B32",
-    fontSize: 21,
-    fontWeight: "bold",
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
-  subtitle: {
-    color: "#79695B",
-    fontSize: 13,
-    marginBottom: 18,
+  pressed: {
+    opacity: 0.85,
+  },
+  cardPressed: {
+    transform: [{ scale: 0.985 }],
   },
   empty: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 25,
+    borderColor: Colors.border,
+    paddingVertical: 36,
+    paddingHorizontal: 26,
     alignItems: "center",
     marginTop: 30,
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 62,
+    height: 62,
+    borderRadius: 21,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 15,
   },
   emptyTitle: {
-    color: "#493B32",
-    fontSize: 18,
-    fontWeight: "bold",
-    marginTop: 15,
+    color: Colors.ink,
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     textAlign: "center",
     lineHeight: 20,
     marginTop: 8,
   },
   button: {
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    marginTop: 18,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    marginTop: 20,
   },
   buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 14,
   },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
+    borderColor: Colors.border,
     padding: 15,
     marginBottom: 12,
+    ...Shadows.card,
   },
   studentIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 12,
-    backgroundColor: "#EEF1E9",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
   studentInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 13,
   },
   studentName: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   detail: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 12,
     marginTop: 4,
+  },
+  statusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 10,
   },
 });

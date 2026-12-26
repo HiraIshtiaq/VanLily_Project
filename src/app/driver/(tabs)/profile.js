@@ -1,4 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useContext, useState } from "react";
 import {
   Alert,
@@ -9,16 +10,19 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { parentChildren } from "../../../data/mockData";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
+import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverProfile() {
   const { user, signOut } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
   const { getDriverStudents } = useDriver();
-  const { addNotification } = useNotifications();
+  const { notifyStudentsParents } = useNotifications();
 
   const [absenceDate, setAbsenceDate] = useState("");
   const [service, setService] = useState("Both");
@@ -54,25 +58,6 @@ export default function DriverProfile() {
       return;
     }
 
-    const linkedParents = students
-      .filter((student) => student.parentEmail)
-      .filter(
-        (student, index, list) =>
-          list.findIndex(
-            (item) =>
-              item.parentEmail?.toLowerCase() ===
-              student.parentEmail?.toLowerCase(),
-          ) === index,
-      );
-
-    if (linkedParents.length === 0) {
-      Alert.alert(
-        "Parent Accounts Not Linked",
-        "Your assigned students do not have linked parent accounts yet.",
-      );
-      return;
-    }
-
     let message = "";
 
     if (service === "Pickup") {
@@ -83,20 +68,23 @@ export default function DriverProfile() {
       message = `${driver.name} will not provide pickup or drop services on ${absenceDate}. Please make alternative transport arrangements.`;
     }
 
-    linkedParents.forEach((student) => {
-      addNotification({
-        title: "Driver Absence Notice",
-        message,
-        type: "service",
-        recipientRole: "parent",
-        recipientEmail: student.parentEmail,
-        relatedId: student.id,
-      });
+    const sentCount = notifyStudentsParents(students, {
+      title: "Driver Absence Notice",
+      message,
+      type: "service",
     });
+
+    if (sentCount === 0) {
+      Alert.alert(
+        "No Students",
+        "You have no assigned students to notify.",
+      );
+      return;
+    }
 
     Alert.alert(
       "Absence Submitted",
-      `Your notification has been sent to ${linkedParents.length} assigned parent account(s).`,
+      "Your absence notice has been sent to the parents of your assigned students.",
     );
 
     setAbsenceDate("");
@@ -105,42 +93,59 @@ export default function DriverProfile() {
 
   async function handleLogout() {
     await signOut();
+    router.replace("/(auth)");
   }
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 12 },
+        ]}
+      >
         <Text style={styles.heading}>My Profile</Text>
 
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
-            <FontAwesome name="user" size={38} color="#74836A" />
+            <FontAwesome name="user" size={32} color={Colors.primaryDark} />
           </View>
 
           <Text style={styles.name}>{user?.name || "Driver"}</Text>
-          <Text style={styles.role}>Driver Account</Text>
-
-          <View style={styles.infoRow}>
-            <FontAwesome name="envelope" size={16} color="#74836A" />
-            <Text style={styles.infoText}>{user?.email}</Text>
-          </View>
-
-          <View style={styles.infoRow}>
-            <FontAwesome name="phone" size={17} color="#74836A" />
-            <Text style={styles.infoText}>{user?.phone}</Text>
+          <View style={styles.rolePill}>
+            <Text style={styles.role}>Driver Account</Text>
           </View>
 
           {driver ? (
-            <View style={styles.infoRow}>
-              <FontAwesome name="bus" size={17} color="#74836A" />
-              <Text style={styles.infoText}>{driver.van}</Text>
+            <View style={styles.vanPill}>
+              <FontAwesome name="bus" size={13} color={Colors.accent} />
+              <Text style={styles.vanText}>{driver.van}</Text>
             </View>
           ) : null}
+
+          <View style={styles.infoList}>
+            <View style={styles.infoRow}>
+              <FontAwesome name="envelope" size={15} color={Colors.muted} />
+              <Text style={styles.infoText}>{user?.email}</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <FontAwesome name="phone" size={15} color={Colors.muted} />
+              <Text style={styles.infoText}>{user?.phone}</Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.absenceCard}>
           <View style={styles.sectionHeader}>
-            <FontAwesome name="calendar-times-o" size={21} color="#74836A" />
+            <View style={styles.sectionIcon}>
+              <FontAwesome
+                name="calendar-times-o"
+                size={17}
+                color={Colors.primaryDark}
+              />
+            </View>
             <Text style={styles.sectionTitle}>Report Absence</Text>
           </View>
 
@@ -153,38 +158,68 @@ export default function DriverProfile() {
           <TextInput
             style={styles.input}
             placeholder="DD/MM/YYYY"
-            placeholderTextColor="#A99B8C"
+            placeholderTextColor={Colors.faint}
             value={absenceDate}
             onChangeText={setAbsenceDate}
           />
 
           <Text style={styles.label}>Service Affected</Text>
 
-          {["Pickup", "Drop", "Both"].map((item) => (
+          {[
+            { key: "Pickup", label: "Pickup only" },
+            { key: "Drop", label: "Drop-off only" },
+            { key: "Both", label: "Pickup and Drop" },
+          ].map((item) => (
             <Pressable
-              key={item}
-              style={styles.optionRow}
-              onPress={() => setService(item)}
+              key={item.key}
+              style={({ pressed }) => [
+                styles.optionRow,
+                service === item.key && styles.optionRowActive,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => setService(item.key)}
             >
-              <View style={styles.radio}>
-                {service === item ? (
+              <View
+                style={[
+                  styles.radio,
+                  service === item.key && styles.radioActive,
+                ]}
+              >
+                {service === item.key ? (
                   <View style={styles.radioSelected} />
                 ) : null}
               </View>
-              <Text style={styles.optionText}>
-                {item === "Both" ? "Pickup and Drop" : item}
+              <Text
+                style={[
+                  styles.optionText,
+                  service === item.key && styles.optionTextActive,
+                ]}
+              >
+                {item.label}
               </Text>
             </Pressable>
           ))}
 
-          <Pressable style={styles.submitButton} onPress={submitAbsence}>
-            <FontAwesome name="send" size={15} color="#FFFFFF" />
+          <Pressable
+            style={({ pressed }) => [
+              styles.submitButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={submitAbsence}
+          >
+            <FontAwesome name="send" size={15} color={Colors.surface} />
             <Text style={styles.submitText}>Submit Absence</Text>
           </Pressable>
         </View>
 
-        <Pressable style={styles.logoutButton} onPress={handleLogout}>
-          <FontAwesome name="sign-out" size={18} color="#A64B43" />
+        <Pressable
+          style={({ pressed }) => [
+            styles.logoutButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={handleLogout}
+        >
+          <FontAwesome name="sign-out" size={17} color={Colors.danger} />
           <Text style={styles.logoutText}>Logout</Text>
         </Pressable>
 
@@ -197,43 +232,80 @@ export default function DriverProfile() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 30,
   },
   heading: {
-    fontSize: 25,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 60,
-    marginBottom: 20,
+    fontSize: 27,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.3,
+    marginBottom: 22,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   profileCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 22,
+    borderColor: Colors.border,
+    padding: 24,
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 22,
+    ...Shadows.card,
   },
   avatar: {
-    width: 75,
-    height: 75,
-    borderRadius: 40,
-    backgroundColor: "#EEF1E9",
+    width: 82,
+    height: 82,
+    borderRadius: 26,
+    backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 14,
   },
   name: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 21,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.2,
+  },
+  rolePill: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    marginTop: 10,
   },
   role: {
-    color: "#79695B",
-    marginTop: 5,
-    marginBottom: 18,
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.primaryDark,
+  },
+  vanPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: Colors.accentSoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    marginTop: 12,
+  },
+  vanText: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: Colors.accent,
+  },
+  infoList: {
+    width: "100%",
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSoft,
   },
   infoRow: {
     flexDirection: "row",
@@ -241,82 +313,106 @@ const styles = StyleSheet.create({
     width: "100%",
     paddingVertical: 9,
     gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#F0E8DE",
   },
   infoText: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 14,
+    fontWeight: "600",
   },
   absenceCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 18,
+    borderColor: Colors.border,
+    padding: 19,
     marginBottom: 20,
+    ...Shadows.card,
   },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 11,
+  },
+  sectionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 16.5,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.1,
   },
   description: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     lineHeight: 20,
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 18,
   },
   label: {
-    color: "#493B32",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 8,
-    marginTop: 10,
+    color: Colors.ink,
+    fontSize: 13.5,
+    fontWeight: "700",
+    marginBottom: 9,
+    marginTop: 12,
   },
   input: {
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 9,
-    padding: 13,
-    color: "#493B32",
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 14,
+    color: Colors.ink,
+    fontSize: 14,
   },
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 9,
+    paddingVertical: 10,
     gap: 12,
+    borderRadius: Radius.md,
+    paddingHorizontal: 10,
+    marginHorizontal: -10,
+  },
+  optionRowActive: {
+    backgroundColor: Colors.primaryTint,
   },
   radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 21,
+    height: 21,
+    borderRadius: 11,
     borderWidth: 2,
-    borderColor: "#74836A",
+    borderColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
+  radioActive: {
+    borderColor: Colors.primaryDark,
+  },
   radioSelected: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#74836A",
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: Colors.primaryDark,
   },
   optionText: {
-    color: "#493B32",
+    color: Colors.muted,
     fontSize: 14,
+    fontWeight: "500",
+  },
+  optionTextActive: {
+    color: Colors.ink,
+    fontWeight: "700",
   },
   submitButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    padding: 14,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 15,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
@@ -324,15 +420,15 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   submitText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 14,
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 14.5,
   },
   logoutButton: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.danger,
+    borderRadius: Radius.md,
     padding: 15,
     flexDirection: "row",
     alignItems: "center",
@@ -340,7 +436,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoutText: {
-    color: "#A64B43",
-    fontWeight: "bold",
+    color: Colors.danger,
+    fontWeight: "700",
+    fontSize: 14.5,
   },
 });

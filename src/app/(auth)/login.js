@@ -2,12 +2,22 @@ import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useContext, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Input from "../../components/Input";
 import { AuthContext } from "../../context/AuthContext";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function SignIn() {
   const { signIn } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -41,10 +51,24 @@ export default function SignIn() {
   }
 
   return (
-    <View style={styles.screen}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + 28 },
+      ]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.brandRow}>
+        <View style={styles.logo}>
+          <FontAwesome name="bus" size={16} color={Colors.surface} />
+        </View>
+        <Text style={styles.logoText}>VanLily</Text>
+      </View>
+
       <View style={styles.header}>
-        <Text style={styles.logo}>VanLily</Text>
-        <Text style={styles.heading}>Welcome Back!</Text>
+        <Text style={styles.heading}>Welcome Back</Text>
         <Text style={styles.subtitle}>Sign in to continue your journey.</Text>
       </View>
 
@@ -92,13 +116,17 @@ export default function SignIn() {
             />
 
             <Pressable
-              style={styles.eyeButton}
+              style={({ pressed }) => [
+                styles.eyeButton,
+                pressed && styles.eyePressed,
+              ]}
               onPress={() => setShowPassword(!showPassword)}
+              hitSlop={8}
             >
               <FontAwesome
                 name={showPassword ? "eye-slash" : "eye"}
-                size={18}
-                color="#79695B"
+                size={17}
+                color={Colors.faint}
               />
             </Pressable>
           </View>
@@ -106,83 +134,119 @@ export default function SignIn() {
       />
 
       <Pressable
-        style={[styles.button, loading && styles.disabledButton]}
+        style={({ pressed }) => [
+          styles.button,
+          loading && styles.disabledButton,
+          pressed && styles.buttonPressed,
+        ]}
         onPress={handleSubmit(onSubmit)}
         disabled={loading}
       >
         <Text style={styles.buttonText}>
           {loading ? "Signing in..." : "Sign In"}
         </Text>
+        {!loading ? (
+          <FontAwesome name="arrow-right" size={15} color={Colors.surface} />
+        ) : null}
       </Pressable>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Don't have an account? </Text>
-        <Pressable onPress={() => router.push("/(auth)/signup")}>
+        <Text style={styles.footerText}>Don’t have an account? </Text>
+        <Pressable onPress={() => router.push("/(auth)/signup")} hitSlop={6}>
           <Text style={styles.link}>Create Account</Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
-    paddingHorizontal: 25,
-    paddingTop: 90,
+    backgroundColor: Colors.background,
   },
-  header: {
-    marginBottom: 35,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 26,
+    paddingBottom: 34,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 40,
   },
   logo: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: Colors.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: {
     fontSize: 17,
-    fontWeight: "700",
-    color: "#74836A",
-    marginBottom: 28,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: 0.2,
+  },
+  header: {
+    marginBottom: 30,
   },
   heading: {
-    fontSize: 29,
-    fontWeight: "700",
-    color: "#493B32",
-    marginBottom: 9,
+    fontSize: 30,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.4,
   },
   subtitle: {
     fontSize: 14,
-    color: "#79695B",
+    color: Colors.muted,
+    marginTop: 8,
   },
   eyeButton: {
     position: "absolute",
-    right: 15,
-    top: 42,
-    padding: 5,
+    right: 14,
+    top: 40,
+    padding: 8,
+    zIndex: 1,
   },
-  button: {
-    backgroundColor: "#74836A",
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 15,
-  },
-  disabledButton: {
+  eyePressed: {
     opacity: 0.6,
   },
+  button: {
+    backgroundColor: Colors.ink,
+    height: 56,
+    borderRadius: Radius.md,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 10,
+    ...Shadows.card,
+  },
+  buttonPressed: {
+    opacity: 0.85,
+  },
+  disabledButton: {
+    opacity: 0.55,
+  },
   buttonText: {
-    color: "#FFFFFF",
+    color: Colors.surface,
     fontSize: 16,
     fontWeight: "700",
   },
   footer: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: 25,
+    marginTop: 28,
   },
   footerText: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
   },
   link: {
-    color: "#74836A",
+    color: Colors.primaryDark,
     fontWeight: "700",
     fontSize: 13,
   },

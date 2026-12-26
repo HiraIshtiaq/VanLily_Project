@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Colors, Radius, Typography } from "../constants/design";
 
 export default function Input({
   label,
@@ -8,19 +9,21 @@ export default function Input({
   error,
   secureTextEntry,
   keyboardType,
+  maxLength,
 }) {
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, error ? styles.inputError : null]}
         placeholder={placeholder}
-        placeholderTextColor="#9B8D80"
+        placeholderTextColor={Colors.faint}
         value={value}
         onChangeText={onChangeText}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType || "default"}
+        maxLength={maxLength}
         autoCapitalize="none"
       />
 
@@ -32,30 +35,35 @@ export default function Input({
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    marginBottom: 18,
+    marginBottom: 16,
   },
 
   label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#493B32",
+    ...Typography.bodyStrong,
+    fontSize: 13,
     marginBottom: 8,
+    letterSpacing: 0.1,
   },
 
   input: {
-    height: 52,
-    backgroundColor: "#FFFFFF",
+    height: 54,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 12,
-    paddingHorizontal: 15,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: 16,
     fontSize: 15,
-    color: "#493B32",
+    color: Colors.ink,
+  },
+
+  inputError: {
+    borderColor: Colors.danger,
   },
 
   error: {
-    color: "#B23A32",
+    color: Colors.danger,
     fontSize: 12,
-    marginTop: 5,
+    marginTop: 6,
+    fontWeight: "600",
   },
 });

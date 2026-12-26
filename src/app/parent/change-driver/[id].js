@@ -10,9 +10,11 @@ import {
   Text,
   View,
 } from "react-native";
+import Header from "../../../components/Header";
 import { AuthContext } from "../../../context/AuthContext";
 import { availableDrivers } from "../../../data/drivers";
 import { useParent } from "../../../hooks/useParent";
+import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function ChangeDriver() {
   const { id } = useLocalSearchParams();
@@ -27,7 +29,7 @@ export default function ChangeDriver() {
   if (!child) {
     return (
       <View style={styles.center}>
-        <Text>Child not found.</Text>
+        <Text style={styles.centerText}>Child not found.</Text>
       </View>
     );
   }
@@ -95,17 +97,15 @@ export default function ChangeDriver() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
-
-        <Text style={styles.headerTitle}>Change Driver</Text>
-
-        <View style={{ width: 20 }} />
+      <View style={styles.headerWrap}>
+        <Header title="Change Driver" onBack={() => router.back()} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.childBox}>
           <Text style={styles.sectionLabel}>CHILD DETAILS</Text>
           <Text style={styles.childName}>{child.name}</Text>
@@ -118,7 +118,9 @@ export default function ChangeDriver() {
 
         {matchingDrivers.length === 0 ? (
           <View style={styles.emptyBox}>
-            <FontAwesome name="car" size={28} color="#79695B" />
+            <View style={styles.emptyIcon}>
+              <FontAwesome name="car" size={24} color={Colors.muted} />
+            </View>
             <Text style={styles.emptyText}>
               No available drivers found for this school.
             </Text>
@@ -134,12 +136,20 @@ export default function ChangeDriver() {
             return (
               <Pressable
                 key={driver.id}
-                style={[styles.driverCard, isSelected && styles.selectedCard]}
+                style={({ pressed }) => [
+                  styles.driverCard,
+                  isSelected && styles.selectedCard,
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => setSelectedDriver(driver)}
               >
                 <View style={styles.driverTop}>
                   <View style={styles.driverIcon}>
-                    <FontAwesome name="user" size={22} color="#74836A" />
+                    <FontAwesome
+                      name="user"
+                      size={20}
+                      color={Colors.primaryDark}
+                    />
                   </View>
 
                   <View style={styles.driverDetails}>
@@ -150,24 +160,24 @@ export default function ChangeDriver() {
                   <FontAwesome
                     name={isSelected ? "check-circle" : "circle-o"}
                     size={22}
-                    color={isSelected ? "#74836A" : "#B5A99B"}
+                    color={isSelected ? Colors.primary : Colors.border}
                   />
                 </View>
 
                 <View style={styles.detailRow}>
-                  <FontAwesome name="phone" size={15} color="#79695B" />
+                  <FontAwesome name="phone" size={14} color={Colors.muted} />
                   <Text style={styles.info}>{driver.phone}</Text>
                 </View>
 
                 <View style={styles.detailRow}>
-                  <FontAwesome name="users" size={15} color="#79695B" />
+                  <FontAwesome name="users" size={14} color={Colors.muted} />
                   <Text style={styles.info}>
                     {driver.availableSeats} seats available
                   </Text>
                 </View>
 
                 <View style={styles.detailRow}>
-                  <FontAwesome name="clock-o" size={15} color="#79695B" />
+                  <FontAwesome name="clock-o" size={14} color={Colors.muted} />
                   <Text style={styles.info}>
                     Pickup: {schoolRoute.pickupTime} | Drop:{" "}
                     {schoolRoute.dropTime}
@@ -176,21 +186,24 @@ export default function ChangeDriver() {
 
                 <View style={styles.routeBox}>
                   <Text style={styles.routeTitle}>Pickup Areas</Text>
-                  <Text style={styles.info}>
+                  <Text style={styles.routeText}>
                     {schoolRoute.pickupAreas.join(", ")}
                   </Text>
 
                   <Text style={styles.routeTitle}>Drop-off Areas</Text>
-                  <Text style={styles.info}>
+                  <Text style={styles.routeText}>
                     {schoolRoute.dropAreas.join(", ")}
                   </Text>
                 </View>
 
                 <Pressable
-                  style={styles.callButton}
+                  style={({ pressed }) => [
+                    styles.callButton,
+                    pressed && styles.pressed,
+                  ]}
                   onPress={() => callDriver(driver.phone)}
                 >
-                  <FontAwesome name="phone" size={15} color="#493B32" />
+                  <FontAwesome name="phone" size={14} color={Colors.ink} />
                   <Text style={styles.callText}>Call Driver</Text>
                 </Pressable>
               </Pressable>
@@ -200,15 +213,18 @@ export default function ChangeDriver() {
 
         {matchingDrivers.length > 0 && (
           <Pressable
-            style={[
+            style={({ pressed }) => [
               styles.submitButton,
               !selectedDriver && styles.disabledButton,
+              pressed && styles.pressed,
             ]}
             onPress={submitRequest}
           >
             <Text style={styles.submitText}>Send Change Request</Text>
           </Pressable>
         )}
+
+        <View style={styles.bottomSpace} />
       </ScrollView>
     </View>
   );
@@ -217,71 +233,79 @@ export default function ChangeDriver() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  headerWrap: {
     paddingHorizontal: 20,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 55,
-    paddingBottom: 20,
+  scroll: {
+    flex: 1,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#493B32",
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
   childBox: {
-    backgroundColor: "#EEF1E9",
-    padding: 16,
-    borderRadius: 14,
-    marginBottom: 22,
+    backgroundColor: Colors.primaryTint,
+    borderWidth: 1,
+    borderColor: Colors.primarySoft,
+    padding: 17,
+    borderRadius: Radius.lg,
+    marginBottom: 24,
   },
   sectionLabel: {
-    color: "#74836A",
+    color: Colors.primaryDark,
     fontSize: 11,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 9,
   },
   childName: {
     fontSize: 18,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontWeight: "800",
+    color: Colors.ink,
     marginBottom: 5,
+    letterSpacing: -0.2,
   },
   heading: {
-    fontSize: 21,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 19,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    color: "#79695B",
+    color: Colors.muted,
+    fontSize: 13,
     marginTop: 5,
-    marginBottom: 15,
+    marginBottom: 16,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   driverCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    borderRadius: 14,
-    padding: 15,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: 16,
     marginBottom: 15,
+    ...Shadows.card,
   },
   selectedCard: {
-    borderColor: "#74836A",
-    borderWidth: 2,
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+    backgroundColor: Colors.surfaceTint,
   },
   driverTop: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: 13,
   },
   driverIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 25,
-    backgroundColor: "#EEF1E9",
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -290,79 +314,113 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   driverName: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 15.5,
+    fontWeight: "700",
+    color: Colors.ink,
   },
   info: {
-    fontSize: 13,
-    color: "#79695B",
+    fontSize: 12.5,
+    color: Colors.muted,
     marginTop: 5,
+    lineHeight: 18,
   },
   detailRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginTop: 7,
+    marginTop: 8,
   },
   routeBox: {
-    backgroundColor: "#F6F0E6",
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 12,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.borderSoft,
+    padding: 13,
+    borderRadius: Radius.md,
+    marginTop: 13,
   },
   routeTitle: {
-    color: "#493B32",
-    fontWeight: "bold",
-    fontSize: 13,
+    color: Colors.ink,
+    fontWeight: "800",
+    fontSize: 12,
+    letterSpacing: 0.3,
+    marginTop: 6,
+  },
+  routeText: {
+    color: Colors.muted,
+    fontSize: 12.5,
     marginTop: 4,
+    lineHeight: 18,
   },
   callButton: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
-    borderWidth: 1,
-    borderColor: "#74836A",
-    borderRadius: 9,
-    padding: 11,
-    marginTop: 13,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 12,
+    marginTop: 14,
+    backgroundColor: Colors.surface,
   },
   callText: {
-    color: "#493B32",
-    fontWeight: "bold",
+    color: Colors.ink,
+    fontWeight: "700",
+    fontSize: 13.5,
   },
   submitButton: {
-    backgroundColor: "#74836A",
-    padding: 15,
-    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    padding: 16,
+    borderRadius: Radius.md,
     alignItems: "center",
-    marginTop: 5,
-    marginBottom: 30,
+    marginTop: 8,
+    marginBottom: 10,
   },
   disabledButton: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   submitText: {
-    color: "#FFFFFF",
+    color: Colors.surface,
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   emptyBox: {
-    backgroundColor: "#FFFFFF",
-    padding: 25,
-    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: "center",
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     textAlign: "center",
-    marginTop: 12,
+    fontSize: 13,
+    lineHeight: 20,
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  centerText: {
+    color: Colors.ink,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  bottomSpace: {
+    height: 20,
   },
 });

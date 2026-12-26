@@ -1,19 +1,25 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { Colors } from "../../../constants/design";
 
 export default function ParentTabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#74836A",
-        tabBarInactiveTintColor: "#79695B",
+        tabBarActiveTintColor: Colors.primaryDark,
+        tabBarInactiveTintColor: Colors.faint,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+        },
         tabBarStyle: {
-          backgroundColor: "#FFFFFF",
-          borderTopColor: "#E8D9C5",
-          height: 60,
+          backgroundColor: Colors.surface,
+          borderTopColor: Colors.border,
+          borderTopWidth: 1,
+          height: 62,
           paddingBottom: 8,
-          paddingTop: 5,
+          paddingTop: 6,
         },
       }}
     >

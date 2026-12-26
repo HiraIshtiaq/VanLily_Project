@@ -9,12 +9,14 @@ import {
   Text,
   View,
 } from "react-native";
+import Header from "../../components/Header";
 import { AuthContext } from "../../context/AuthContext";
 import { availableDrivers } from "../../data/drivers";
 import { useDriver } from "../../hooks/useDriver";
 import { useFee } from "../../hooks/useFee";
 import { useParent } from "../../hooks/useParent";
 import { useTransport } from "../../hooks/useTransport";
+import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function DriverRequests() {
   const router = useRouter();
@@ -178,13 +180,21 @@ export default function DriverRequests() {
   if (!driver) {
     return (
       <View style={styles.center}>
-        <FontAwesome name="user-circle" size={45} color="#74836A" />
+        <View style={styles.centerIcon}>
+          <FontAwesome name="user-circle" size={34} color={Colors.muted} />
+        </View>
         <Text style={styles.emptyTitle}>Driver Profile Not Linked</Text>
         <Text style={styles.emptyText}>
           Your account phone number must match the phone number of an available
           driver.
         </Text>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.back()}
+        >
           <Text style={styles.buttonText}>Go Back</Text>
         </Pressable>
       </View>
@@ -202,32 +212,50 @@ export default function DriverRequests() {
     })),
   ];
 
+  function getStatusMeta(status) {
+    if (status === "Accepted") {
+      return { color: Colors.primary, bg: Colors.primarySoft };
+    }
+    if (status === "Rejected") {
+      return { color: Colors.danger, bg: Colors.dangerSoft };
+    }
+    return { color: Colors.accent, bg: Colors.accentSoft };
+  }
+
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <FontAwesome name="arrow-left" size={20} color="#493B32" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Student Requests</Text>
-        <View style={{ width: 20 }} />
+      <View style={styles.headerWrap}>
+        <Header
+          title="Student Requests"
+          subtitle="Review and manage parents' transport requests."
+          onBack={() => router.back()}
+        />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.subtitle}>
-          Review and manage parents' transport requests.
-        </Text>
-
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.driverCard}>
-          <FontAwesome name="user-circle" size={24} color="#74836A" />
+          <View style={styles.driverAvatar}>
+            <FontAwesome name="user" size={18} color={Colors.primaryDark} />
+          </View>
           <View style={styles.driverInfo}>
             <Text style={styles.driverName}>{driver.name}</Text>
             <Text style={styles.driverPhone}>{driver.phone}</Text>
+          </View>
+          <View style={styles.driverVanPill}>
+            <FontAwesome name="bus" size={12} color={Colors.accent} />
+            <Text style={styles.driverVanText}>{driver.van}</Text>
           </View>
         </View>
 
         {allRequests.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <FontAwesome name="inbox" size={45} color="#74836A" />
+            <View style={styles.emptyIcon}>
+              <FontAwesome name="inbox" size={28} color={Colors.primary} />
+            </View>
             <Text style={styles.emptyTitle}>No Requests Yet</Text>
             <Text style={styles.emptyText}>
               New student and driver change requests will appear here.
@@ -236,6 +264,7 @@ export default function DriverRequests() {
         ) : (
           allRequests.map((request) => {
             const isChangeRequest = request.requestType === "change";
+            const meta = getStatusMeta(request.status);
 
             return (
               <View
@@ -243,11 +272,20 @@ export default function DriverRequests() {
                 style={styles.card}
               >
                 <View style={styles.topRow}>
-                  <View style={styles.iconBox}>
+                  <View
+                    style={[
+                      styles.iconBox,
+                      isChangeRequest && styles.iconBoxAmber,
+                    ]}
+                  >
                     <FontAwesome
                       name={isChangeRequest ? "exchange" : "child"}
-                      size={23}
-                      color="#74836A"
+                      size={20}
+                      color={
+                        isChangeRequest
+                          ? Colors.accent
+                          : Colors.primaryDark
+                      }
                     />
                   </View>
 
@@ -263,14 +301,12 @@ export default function DriverRequests() {
                   <View
                     style={[
                       styles.statusBadge,
-                      request.status === "Accepted"
-                        ? styles.accepted
-                        : request.status === "Rejected"
-                          ? styles.rejected
-                          : styles.pending,
+                      { backgroundColor: meta.bg },
                     ]}
                   >
-                    <Text style={styles.statusText}>{request.status}</Text>
+                    <Text style={[styles.statusText, { color: meta.color }]}>
+                      {request.status}
+                    </Text>
                   </View>
                 </View>
 
@@ -350,7 +386,10 @@ export default function DriverRequests() {
                 {request.status === "Pending" ? (
                   <View style={styles.actionRow}>
                     <Pressable
-                      style={styles.rejectButton}
+                      style={({ pressed }) => [
+                        styles.rejectButton,
+                        pressed && styles.pressed,
+                      ]}
                       onPress={() =>
                         isChangeRequest
                           ? rejectChangeRequest(request)
@@ -361,7 +400,10 @@ export default function DriverRequests() {
                     </Pressable>
 
                     <Pressable
-                      style={styles.acceptButton}
+                      style={({ pressed }) => [
+                        styles.acceptButton,
+                        pressed && styles.pressed,
+                      ]}
                       onPress={() =>
                         isChangeRequest
                           ? acceptChangeRequest(request)
@@ -388,195 +430,243 @@ export default function DriverRequests() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  headerWrap: {
     paddingHorizontal: 20,
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 55,
-    paddingBottom: 20,
+  scroll: {
+    flex: 1,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#493B32",
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
-  subtitle: {
-    color: "#79695B",
-    marginBottom: 18,
+  pressed: {
+    opacity: 0.85,
   },
   driverCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surface,
     padding: 15,
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    marginBottom: 18,
+    borderColor: Colors.border,
+    marginBottom: 20,
     gap: 12,
+    ...Shadows.card,
+  },
+  driverAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   driverInfo: {
     flex: 1,
   },
   driverName: {
-    color: "#493B32",
-    fontSize: 15,
-    fontWeight: "bold",
+    color: Colors.ink,
+    fontSize: 14.5,
+    fontWeight: "700",
   },
   driverPhone: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 12,
     marginTop: 4,
   },
+  driverVanPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Colors.accentSoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  driverVanText: {
+    color: Colors.accent,
+    fontSize: 11,
+    fontWeight: "800",
+  },
   emptyContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 25,
+    borderColor: Colors.border,
+    paddingVertical: 36,
+    paddingHorizontal: 26,
     alignItems: "center",
     marginTop: 25,
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 62,
+    height: 62,
+    borderRadius: 21,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 15,
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#493B32",
-    marginTop: 15,
+    fontSize: 17,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.2,
   },
   emptyText: {
-    color: "#79695B",
+    color: Colors.muted,
     textAlign: "center",
     marginTop: 8,
+    fontSize: 13,
     lineHeight: 20,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 16,
-    marginBottom: 15,
+    borderColor: Colors.border,
+    padding: 17,
+    marginBottom: 16,
+    ...Shadows.card,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
   },
   iconBox: {
-    width: 43,
-    height: 43,
-    borderRadius: 24,
-    backgroundColor: "#EEF1E9",
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
+  iconBoxAmber: {
+    backgroundColor: Colors.accentSoft,
+  },
   studentInfo: {
     flex: 1,
-    marginLeft: 11,
+    marginLeft: 12,
   },
   studentName: {
-    color: "#493B32",
+    color: Colors.ink,
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   date: {
-    color: "#79695B",
-    fontSize: 11,
-    marginTop: 5,
+    color: Colors.muted,
+    fontSize: 11.5,
+    marginTop: 4,
   },
   statusBadge: {
-    borderRadius: 20,
+    borderRadius: Radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  pending: {
-    backgroundColor: "#C18A35",
-  },
-  accepted: {
-    backgroundColor: "#74836A",
-  },
-  rejected: {
-    backgroundColor: "#A64B43",
+    paddingVertical: 5,
   },
   statusText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "bold",
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E8D9C5",
+    backgroundColor: Colors.borderSoft,
     marginVertical: 13,
   },
   sectionTitle: {
-    color: "#493B32",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: Colors.ink,
+    fontSize: 12.5,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    marginBottom: 8,
   },
   detail: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 13,
     marginTop: 6,
+    lineHeight: 19,
   },
   feeBox: {
-    backgroundColor: "#EEF1E9",
-    borderRadius: 10,
-    padding: 13,
+    backgroundColor: Colors.primaryTint,
+    borderRadius: Radius.md,
+    padding: 14,
     marginTop: 13,
+    borderWidth: 1,
+    borderColor: Colors.primarySoft,
   },
   feeLabel: {
-    color: "#79695B",
+    color: Colors.muted,
     fontSize: 12,
+    fontWeight: "600",
   },
   feeAmount: {
-    color: "#493B32",
-    fontSize: 19,
-    fontWeight: "bold",
+    color: Colors.ink,
+    fontSize: 20,
+    fontWeight: "800",
     marginTop: 5,
+    letterSpacing: -0.3,
   },
   actionRow: {
     flexDirection: "row",
     gap: 10,
-    marginTop: 18,
+    marginTop: 20,
+  },
+  pressedButton: {
+    opacity: 0.85,
   },
   rejectButton: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: "#A64B43",
-    borderRadius: 9,
-    padding: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.danger,
+    borderRadius: Radius.md,
+    padding: 13,
     alignItems: "center",
+    backgroundColor: Colors.surface,
   },
   rejectText: {
-    color: "#A64B43",
-    fontWeight: "bold",
+    color: Colors.danger,
+    fontWeight: "700",
+    fontSize: 13.5,
   },
   acceptButton: {
     flex: 1.5,
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    padding: 12,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 13,
     alignItems: "center",
   },
   buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
+    color: Colors.surface,
+    fontWeight: "700",
+    fontSize: 13.5,
   },
   center: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
     justifyContent: "center",
     alignItems: "center",
-    padding: 25,
+    padding: 26,
+  },
+  centerIcon: {
+    width: 74,
+    height: 74,
+    borderRadius: 24,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
   },
   backButton: {
-    backgroundColor: "#74836A",
-    borderRadius: 9,
-    padding: 13,
-    paddingHorizontal: 25,
-    marginTop: 18,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    padding: 14,
+    paddingHorizontal: 26,
+    marginTop: 20,
   },
 });

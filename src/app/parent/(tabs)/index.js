@@ -1,19 +1,28 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useContext } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import { useParent } from "../../../hooks/useParent";
+import { Colors, Radius, Shadows, Typography } from "../../../constants/design";
 
 export default function ParentDashboard() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useContext(AuthContext);
   const { childrenList } = useParent();
   const getStatusColor = (status) => {
-    if (status === "Arrived") return "#74836A";
-    if (status === "Absent") return "#A64B43";
-    if (status === "Approaching") return "#C18B45";
-    return "#493B32";
+    if (status === "Arrived") return Colors.primary;
+    if (status === "Absent") return Colors.danger;
+    if (status === "Approaching") return Colors.accent;
+    return Colors.muted;
   };
   const isPickedUp = (status) => {
     return (
@@ -21,44 +30,61 @@ export default function ParentDashboard() {
     );
   };
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View>
           <Text style={styles.greeting}>Good Morning,</Text>
           <Text style={styles.name}>{user?.name || "Parent"}</Text>
-          <Text style={styles.subtitle}>Here is your children's journey</Text>
+          <Text style={styles.subtitle}>
+            Here is your children’s journey
+          </Text>
         </View>
         <Pressable
-          style={styles.notificationButton}
+          style={({ pressed }) => [
+            styles.notificationButton,
+            pressed && styles.pressed,
+          ]}
           onPress={() => router.push("/parent/notification")}
+          hitSlop={6}
         >
-          <FontAwesome name="bell-o" size={20} color="#493B32" />
+          <FontAwesome name="bell-o" size={19} color={Colors.ink} />
         </Pressable>
       </View>
-      {/* //Added new */}
-      <View>
+
+      <View style={styles.quickRow}>
         <Pressable
-          style={styles.actionButton}
+          style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
           onPress={() => router.push("/parent/find-drivers")}
         >
-          <FontAwesome name="search" size={17} color="#493B32" />
-          <Text style={styles.actionText}>Find Drivers</Text>
+          <View style={[styles.quickIcon, styles.quickIconSage]}>
+            <FontAwesome name="search" size={16} color={Colors.primaryDark} />
+          </View>
+          <Text style={styles.quickText}>Find Drivers</Text>
         </Pressable>
 
         <Pressable
-          style={styles.actionButton}
+          style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
           onPress={() => router.push("/parent/requests")}
         >
-          <FontAwesome name="file-text-o" size={17} color="#493B32" />
-          <Text style={styles.actionText}>My Requests</Text>
+          <View style={[styles.quickIcon, styles.quickIconAmber]}>
+            <FontAwesome name="file-text-o" size={16} color={Colors.accent} />
+          </View>
+          <Text style={styles.quickText}>My Requests</Text>
         </Pressable>
       </View>
+
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Your Children</Text>
-        <Text style={styles.childCount}>
-          {childrenList.length}{" "}
-          {childrenList.length === 1 ? "Child" : "Children"}
-        </Text>
+        <View style={styles.countPill}>
+          <Text style={styles.childCount}>
+            {childrenList.length}{" "}
+            {childrenList.length === 1 ? "Child" : "Children"}
+          </Text>
+        </View>
       </View>
       {childrenList.map((child) => {
         const pickedUp = isPickedUp(child.status);
@@ -66,12 +92,15 @@ export default function ParentDashboard() {
         return (
           <Pressable
             key={child.id}
-            style={styles.childCard}
+            style={({ pressed }) => [
+              styles.childCard,
+              pressed && styles.cardPressed,
+            ]}
             onPress={() => router.push(`/parent/child/${child.id}`)}
           >
             <View style={styles.cardHeader}>
               <View style={styles.avatar}>
-                <FontAwesome name="user" size={23} color="#74836A" />
+                <FontAwesome name="user" size={21} color={Colors.primaryDark} />
               </View>
 
               <View style={styles.childInfo}>
@@ -93,11 +122,16 @@ export default function ParentDashboard() {
             <View style={styles.divider} />
 
             <View style={styles.journeyBox}>
-              <View style={styles.journeyIcon}>
+              <View
+                style={[
+                  styles.journeyIcon,
+                  pickedUp ? styles.journeyIconDone : null,
+                ]}
+              >
                 <FontAwesome
                   name={pickedUp ? "bus" : "home"}
-                  size={17}
-                  color="#74836A"
+                  size={16}
+                  color={pickedUp ? Colors.primaryDark : Colors.accent}
                 />
               </View>
 
@@ -126,27 +160,43 @@ export default function ParentDashboard() {
 
             <View style={styles.driverRow}>
               <View style={styles.driverInfo}>
-                <FontAwesome name="user-circle" size={17} color="#79695B" />
+                <FontAwesome name="user-circle" size={15} color={Colors.muted} />
                 <Text style={styles.driverText}>{child.driver}</Text>
               </View>
 
               <View style={styles.vanInfo}>
-                <FontAwesome name="bus" size={16} color="#79695B" />
+                <FontAwesome name="bus" size={14} color={Colors.muted} />
                 <Text style={styles.driverText}>{child.van}</Text>
               </View>
             </View>
 
             <View style={styles.cardFooter}>
               <Text style={styles.detailsText}>View journey details</Text>
-              <FontAwesome name="angle-right" size={19} color="#74836A" />
+              <View style={styles.footerChevron}>
+                <FontAwesome name="angle-right" size={16} color={Colors.primaryDark} />
+              </View>
             </View>
           </Pressable>
         );
       })}
       {childrenList.length === 0 && (
         <View style={styles.emptyBox}>
-          <FontAwesome name="users" size={30} color="#79695B" />
-          <Text style={styles.emptyText}>No children added yet.</Text>
+          <View style={styles.emptyIcon}>
+            <FontAwesome name="users" size={26} color={Colors.primary} />
+          </View>
+          <Text style={styles.emptyTitle}>No children added yet</Text>
+          <Text style={styles.emptyText}>
+            Find a driver and send a transport request to get started.
+          </Text>
+          <Pressable
+            style={({ pressed }) => [
+              styles.emptyButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push("/parent/find-drivers")}
+          >
+            <Text style={styles.emptyButtonText}>Find Drivers</Text>
+          </Pressable>
         </View>
       )}
       <View style={styles.bottomSpace} />
@@ -157,107 +207,166 @@ export default function ParentDashboard() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F6F0E6",
+    backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 55,
-    paddingBottom: 25,
+    paddingBottom: 20,
   },
   greeting: {
-    fontSize: 15,
-    color: "#79695B",
+    fontSize: 14,
+    color: Colors.muted,
+    fontWeight: "500",
   },
   name: {
-    fontSize: 25,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 26,
+    fontWeight: "800",
+    color: Colors.ink,
     marginTop: 3,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 13,
-    color: "#79695B",
+    fontSize: 12.5,
+    color: Colors.muted,
     marginTop: 5,
   },
   notificationButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#EEF1E9",
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     justifyContent: "center",
     alignItems: "center",
+    ...Shadows.card,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  cardPressed: {
+    transform: [{ scale: 0.985 }],
+  },
+  quickRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 26,
+  },
+  quickCard: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    ...Shadows.card,
+  },
+  quickIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickIconSage: {
+    backgroundColor: Colors.primarySoft,
+  },
+  quickIconAmber: {
+    backgroundColor: Colors.accentSoft,
+  },
+  quickText: {
+    ...Typography.bodyStrong,
+    fontSize: 13.5,
+    flex: 1,
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 15,
+    marginBottom: 14,
   },
   sectionTitle: {
-    fontSize: 19,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 18,
+    fontWeight: "800",
+    color: Colors.ink,
+    letterSpacing: -0.2,
+  },
+  countPill: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
   },
   childCount: {
-    fontSize: 13,
-    color: "#79695B",
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Colors.primaryDark,
   },
   childCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#E8D9C5",
-    padding: 15,
+    borderColor: Colors.border,
+    padding: 16,
     marginBottom: 16,
+    ...Shadows.card,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
   },
   avatar: {
-    width: 45,
-    height: 45,
-    borderRadius: 23,
-    backgroundColor: "#EEF1E9",
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
   },
   childInfo: {
     flex: 1,
-    marginLeft: 11,
+    marginLeft: 12,
   },
   childName: {
     fontSize: 16,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontWeight: "700",
+    color: Colors.ink,
   },
   school: {
     fontSize: 12,
-    color: "#79695B",
+    color: Colors.muted,
     marginTop: 3,
   },
   className: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.faint,
     marginTop: 2,
   },
   statusBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
     marginLeft: 5,
   },
   statusText: {
-    color: "#FFFFFF",
+    color: Colors.surface,
     fontSize: 10,
-    fontWeight: "bold",
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E8D9C5",
+    backgroundColor: Colors.borderSoft,
     marginVertical: 13,
   },
   journeyBox: {
@@ -265,25 +374,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   journeyIcon: {
-    width: 37,
-    height: 37,
-    borderRadius: 19,
-    backgroundColor: "#EEF1E9",
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.accentSoft,
     justifyContent: "center",
     alignItems: "center",
   },
+  journeyIconDone: {
+    backgroundColor: Colors.primarySoft,
+  },
   journeyInfo: {
     flex: 1,
-    marginLeft: 10,
+    marginLeft: 11,
   },
   journeyTitle: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#493B32",
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.ink,
   },
   journeySubtitle: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.muted,
     marginTop: 4,
   },
   eta: {
@@ -291,12 +403,12 @@ const styles = StyleSheet.create({
   },
   etaTime: {
     fontSize: 15,
-    fontWeight: "bold",
-    color: "#74836A",
+    fontWeight: "800",
+    color: Colors.primaryDark,
   },
   etaLabel: {
     fontSize: 10,
-    color: "#79695B",
+    color: Colors.faint,
     marginTop: 2,
   },
   driverRow: {
@@ -312,8 +424,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   driverText: {
-    fontSize: 11,
-    color: "#79695B",
+    fontSize: 11.5,
+    color: Colors.muted,
     marginLeft: 7,
   },
   cardFooter: {
@@ -321,38 +433,67 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginTop: 13,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSoft,
   },
   detailsText: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#74836A",
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Colors.primaryDark,
+  },
+  footerChevron: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyBox: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    padding: 30,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 34,
+    paddingHorizontal: 24,
     alignItems: "center",
+    ...Shadows.card,
+  },
+  emptyIcon: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: Colors.primarySoft,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    color: Colors.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   emptyText: {
-    color: "#79695B",
-    marginTop: 10,
+    color: Colors.muted,
+    fontSize: 12.5,
+    textAlign: "center",
+    lineHeight: 19,
+    marginTop: 7,
+  },
+  emptyButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    marginTop: 18,
+  },
+  emptyButtonText: {
+    color: Colors.surface,
+    fontSize: 13.5,
+    fontWeight: "700",
   },
   bottomSpace: {
     height: 30,
-  },
-
-  actionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "#EEF1E9",
-    borderRadius: 10,
-    padding: 14,
-    marginTop: 10,
-  },
-  actionText: {
-    color: "#493B32",
-    fontSize: 14,
-    fontWeight: "bold",
   },
 });
