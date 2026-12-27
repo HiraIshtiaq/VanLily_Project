@@ -70,21 +70,20 @@ export function NotificationsProvider({ children }) {
     refresh();
   }, [refresh]);
 
+  // NOTE: we intentionally do NOT use .select() here. PostgREST applies
+  // the SELECT policy to RETURNING rows, and a notification is always
+  // addressed to somebody else — the sender can never read it back, so
+  // the insert would be rejected with an RLS error. A plain insert only
+  // needs the INSERT policy (authenticated users may create).
   const insertNotification = useCallback(async (row) => {
-    const { data, error } = await supabase
-      .from("notifications")
-      .insert(row)
-      .select()
-      .single();
+    const { error } = await supabase.from("notifications").insert(row);
 
     if (error) {
       console.warn("Could not save notification:", error.message);
-      return null;
+      return false;
     }
 
-    const mapped = mapNotification(data);
-    setNotifications((previous) => [mapped, ...previous]);
-    return mapped;
+    return true;
   }, []);
 
   const addNotification = useCallback(
@@ -99,7 +98,7 @@ export function NotificationsProvider({ children }) {
         );
       }
 
-      await insertNotification({
+      const saved = await insertNotification({
         recipient_id: recipientId,
         recipient_role: recipientRole,
         title: notification.title,
@@ -108,8 +107,10 @@ export function NotificationsProvider({ children }) {
         related_id: notification.relatedId || "",
         is_read: false,
       });
+
+      if (saved) await refresh();
     },
-    [insertNotification],
+    [insertNotification, refresh],
   );
 
   /**
@@ -129,34 +130,44 @@ export function NotificationsProvider({ children }) {
         }
       });
 
+      let sent = 0;
+
       if (parentIds.size === 0) {
-        await insertNotification({
-          recipient_id: null,
-          recipient_role: "parent",
-          title: notification.title,
-          message: notification.message,
-          type: notification.type || "general",
-          related_id: notification.relatedId || "",
-          is_read: false,
-        });
-        return 1;
+        if (
+          await insertNotification({
+            recipient_id: null,
+            recipient_role: "parent",
+            title: notification.title,
+            message: notification.message,
+            type: notification.type || "general",
+            related_id: notification.relatedId || "",
+            is_read: false,
+          })
+        ) {
+          sent = 1;
+        }
+      } else {
+        for (const parentId of parentIds) {
+          if (
+            await insertNotification({
+              recipient_id: parentId,
+              recipient_role: "parent",
+              title: notification.title,
+              message: notification.message,
+              type: notification.type || "general",
+              related_id: notification.relatedId || "",
+              is_read: false,
+            })
+          ) {
+            sent += 1;
+          }
+        }
       }
 
-      for (const parentId of parentIds) {
-        await insertNotification({
-          recipient_id: parentId,
-          recipient_role: "parent",
-          title: notification.title,
-          message: notification.message,
-          type: notification.type || "general",
-          related_id: notification.relatedId || "",
-          is_read: false,
-        });
-      }
-
-      return parentIds.size;
+      if (sent > 0) await refresh();
+      return sent;
     },
-    [insertNotification],
+    [insertNotification, refresh],
   );
 
   const getUserNotifications = useCallback(
