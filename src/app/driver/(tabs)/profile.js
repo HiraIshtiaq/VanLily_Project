@@ -1,7 +1,9 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useContext, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -11,20 +13,74 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import IdentityCard from "../../../components/IdentityCard";
 import { AuthContext } from "../../../context/AuthContext";
 import { useDriver } from "../../../hooks/useDriver";
 import { useNotifications } from "../../../hooks/useNotifications";
+import { getPublicUrl, pickImage, uploadImage } from "../../../lib/storage";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverProfile() {
   const { user, signOut } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
-  const { driver, students, addDriverAbsence } = useDriver();
+  const { driver, students, addDriverAbsence, updateDriverDetails } =
+    useDriver();
   const driverSchools = driver?.schools || [];
   const { notifyStudentsParents } = useNotifications();
 
   const [absenceDate, setAbsenceDate] = useState("");
   const [service, setService] = useState("Both");
+  // Vehicle form: null means "show saved driver values"; once the
+  // driver types, edits are kept locally until Save.
+  const [vehicleEdit, setVehicleEdit] = useState(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const van = vehicleEdit ? vehicleEdit.van : driver?.van || "";
+  const capacity = vehicleEdit
+    ? vehicleEdit.capacity
+    : driver?.capacity
+      ? String(driver.capacity)
+      : "";
+
+  function setVehicleField(key, value) {
+    setVehicleEdit((previous) => ({
+      van: previous?.van ?? driver?.van ?? "",
+      capacity:
+        previous?.capacity ??
+        (driver?.capacity ? String(driver.capacity) : ""),
+      [key]: value,
+    }));
+  }
+
+  async function saveVehicle() {
+    try {
+      await updateDriverDetails({
+        van: van.trim(),
+        capacity: capacity.trim(),
+      });
+      setVehicleEdit(null);
+      Alert.alert("Saved", "Your vehicle details have been updated.");
+    } catch {
+      Alert.alert("Error", "Could not save vehicle details. Try again.");
+    }
+  }
+
+  async function changeAvatar() {
+    const asset = await pickImage(false);
+    if (!asset || !user?.id) return;
+
+    setAvatarUploading(true);
+    try {
+      const path = `${user.id}/avatar.jpg`;
+      await uploadImage("avatars", path, asset);
+      const publicUrl = getPublicUrl("avatars", path);
+      await updateDriverDetails({ avatarUrl: publicUrl });
+      Alert.alert("Saved", "Your profile photo has been updated.");
+    } catch {
+      Alert.alert("Upload Failed", "Could not upload the photo. Try again.");
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
 
   async function submitAbsence() {
     if (!driver) {
@@ -93,9 +149,29 @@ export default function DriverProfile() {
         <Text style={styles.heading}>My Profile</Text>
 
         <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <FontAwesome name="user" size={32} color={Colors.primaryDark} />
-          </View>
+          <Pressable
+            style={({ pressed }) => [
+              styles.avatar,
+              pressed && styles.pressed,
+            ]}
+            onPress={changeAvatar}
+            disabled={avatarUploading}
+          >
+            {driver?.avatarUrl ? (
+              <Image
+                source={{ uri: driver.avatarUrl }}
+                style={styles.avatarImage}
+                contentFit="cover"
+              />
+            ) : avatarUploading ? (
+              <ActivityIndicator color={Colors.primaryDark} />
+            ) : (
+              <FontAwesome name="user" size={32} color={Colors.primaryDark} />
+            )}
+            <View style={styles.avatarBadge}>
+              <FontAwesome name="camera" size={10} color={Colors.surface} />
+            </View>
+          </Pressable>
 
           <Text style={styles.name}>{user?.name || "Driver"}</Text>
           <View style={styles.rolePill}>
@@ -121,6 +197,51 @@ export default function DriverProfile() {
             </View>
           </View>
         </View>
+
+        <View style={styles.absenceCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <FontAwesome
+                name="bus"
+                size={17}
+                color={Colors.primaryDark}
+              />
+            </View>
+            <Text style={styles.sectionTitle}>Vehicle Information</Text>
+          </View>
+
+          <Text style={styles.label}>Van Registration Number</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. LEA-1234"
+            placeholderTextColor={Colors.faint}
+            value={van}
+            onChangeText={(value) => setVehicleField("van", value)}
+          />
+
+          <Text style={styles.label}>Seat Capacity</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. 14"
+            placeholderTextColor={Colors.faint}
+            keyboardType="number-pad"
+            value={capacity}
+            onChangeText={(value) => setVehicleField("capacity", value)}
+          />
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.submitButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={saveVehicle}
+          >
+            <FontAwesome name="save" size={15} color={Colors.surface} />
+            <Text style={styles.submitText}>Save Vehicle Details</Text>
+          </Pressable>
+        </View>
+
+        <IdentityCard />
 
         <View style={styles.absenceCard}>
           <View style={styles.sectionHeader}>
@@ -276,6 +397,25 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 14,
+    overflow: "visible",
+  },
+  avatarImage: {
+    width: 82,
+    height: 82,
+    borderRadius: 26,
+  },
+  avatarBadge: {
+    position: "absolute",
+    right: -4,
+    bottom: -4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.primaryDark,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: Colors.surface,
   },
   name: {
     fontSize: 21,

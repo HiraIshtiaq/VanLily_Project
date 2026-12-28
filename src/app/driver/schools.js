@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -35,7 +35,15 @@ function areasFromText(text) {
 
 export default function DriverSchools() {
   const router = useRouter();
-  const { driver, addSchool, updateSchool, removeSchool } = useDriver();
+  const { driver, addSchool, updateSchool, removeSchool, refresh } =
+    useDriver();
+
+  // Refresh when returning from the map picker so saved coordinates show.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -115,7 +123,7 @@ export default function DriverSchools() {
           style: "destructive",
           onPress: async () => {
             try {
-              await removeSchool(school.schoolId);
+              await removeSchool(school);
             } catch {
               Alert.alert("Error", "Could not remove the school. Try again.");
             }
@@ -189,6 +197,24 @@ export default function DriverSchools() {
             ) : null}
 
             <View style={styles.actions}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && styles.pressed,
+                ]}
+                onPress={() =>
+                  router.push({
+                    pathname: "/location-picker",
+                    params: { mode: "school", schoolId: school.schoolId },
+                  })
+                }
+              >
+                <FontAwesome name="map-marker" size={13} color={Colors.ink} />
+                <Text style={styles.actionText}>
+                  {school.latitude != null ? "Location ✓" : "Set Location"}
+                </Text>
+              </Pressable>
+
               <Pressable
                 style={({ pressed }) => [
                   styles.actionButton,
@@ -412,6 +438,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
     marginTop: 14,
     paddingTop: 12,

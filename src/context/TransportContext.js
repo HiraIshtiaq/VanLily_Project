@@ -30,6 +30,7 @@ function mapRequest(row) {
     childName: row.child_name,
     className: row.class_name,
     school: row.school,
+    schoolId: row.school_id || null,
     parentName: row.parent_name,
     parentPhone: row.parent_phone,
     parentEmail: row.parent_email,
@@ -110,6 +111,7 @@ export function TransportProvider({ children }) {
         child_name: request.childName || "",
         class_name: request.className || "",
         school: request.school || "",
+        school_id: request.schoolId || request.school_id || null,
         parent_name: request.parentName || "",
         parent_phone: request.parentPhone || "",
         parent_email: request.parentEmail || "",
@@ -121,7 +123,7 @@ export function TransportProvider({ children }) {
         drop_time: request.dropTime || "",
         status: "Pending",
       })
-      .select("*, drivers(name, phone, van)")
+      .select("*, drivers(name, phone, van, user_id)")
       .single();
 
     if (error) {
@@ -130,24 +132,65 @@ export function TransportProvider({ children }) {
     }
 
     setJoinRequests((previous) => [mapRequest(data), ...previous]);
+
+    // Let the driver know a new request is waiting (in-app + push via
+    // the notifications trigger).
+    const driverUserId = data?.drivers?.user_id;
+    if (driverUserId) {
+      await supabase.from("notifications").insert({
+        recipient_id: driverUserId,
+        recipient_role: "driver",
+        title: "New Transport Request",
+        message: `${data.parent_name || "A parent"} requested transport for ${data.child_name || "a child"} (${data.school || "school not specified"}).`,
+        type: "transport",
+        related_id: String(data.id),
+        is_read: false,
+      });
+    }
   }, [user?.id]);
 
-  const updateJoinRequest = useCallback(async (id, status) => {
-    setJoinRequests((previous) =>
-      previous.map((request) =>
-        String(request.id) === String(id) ? { ...request, status } : request,
-      ),
-    );
+  const updateJoinRequest = useCallback(
+    async (id, status) => {
+      const request = joinRequests.find(
+        (item) => String(item.id) === String(id),
+      );
 
-    const { error } = await supabase
-      .from("transport_requests")
-      .update({ status })
-      .eq("id", id);
+      setJoinRequests((previous) =>
+        previous.map((item) =>
+          String(item.id) === String(id) ? { ...item, status } : item,
+        ),
+      );
 
-    if (error) {
-      console.warn("Could not update transport request:", error.message);
-    }
-  }, []);
+      const { error } = await supabase
+        .from("transport_requests")
+        .update({ status })
+        .eq("id", id);
+
+      if (error) {
+        console.warn("Could not update transport request:", error.message);
+        return;
+      }
+
+      // Tell the parent when the driver accepts or rejects (in-app +
+      // push via the notifications trigger).
+      if (
+        request?.parentId &&
+        (status === "Accepted" || status === "Rejected")
+      ) {
+        const verb = status === "Accepted" ? "accepted" : "rejected";
+        await supabase.from("notifications").insert({
+          recipient_id: request.parentId,
+          recipient_role: "parent",
+          title: `Request ${status}`,
+          message: `${request.driverName || "The driver"} ${verb} the transport request for ${request.childName || "your child"}.`,
+          type: "transport",
+          related_id: String(id),
+          is_read: false,
+        });
+      }
+    },
+    [joinRequests],
+  );
 
   const getDriverRequests = useCallback(
     (driverId) =>

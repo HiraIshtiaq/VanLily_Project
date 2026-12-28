@@ -70,6 +70,12 @@ export default function ChangeDriver() {
       childName: child.name,
       className: child.className,
       school: child.school,
+      schoolId:
+        child.schoolId ||
+        drivers
+          .flatMap((item) => item.schools || [])
+          .find((item) => item.name === child.school)?.schoolId ||
+        null,
 
       parentName: user?.name,
       parentPhone: user?.phone,

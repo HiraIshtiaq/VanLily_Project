@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ChildAvatar from "../../../components/ChildAvatar";
 import { AuthContext } from "../../../context/AuthContext";
 import { useParent } from "../../../hooks/useParent";
 import { Colors, Radius, Shadows, Typography } from "../../../constants/design";
@@ -19,14 +20,21 @@ export default function ParentDashboard() {
   const { user } = useContext(AuthContext);
   const { childrenList } = useParent();
   const getStatusColor = (status) => {
-    if (status === "Arrived") return Colors.primary;
+    if (status === "Arrived" || status?.startsWith("Arrived"))
+      return Colors.primary;
     if (status === "Absent") return Colors.danger;
-    if (status === "Approaching") return Colors.accent;
+    if (status === "Approaching" || status === "Driver on the way")
+      return Colors.accent;
     return Colors.muted;
   };
   const isPickedUp = (status) => {
     return (
-      status === "On the way" || status === "Picked Up" || status === "Arrived"
+      status === "On the way" ||
+      status === "Picked Up" ||
+      status === "Arrived" ||
+      status === "On the way to school" ||
+      status === "On the way home" ||
+      (status || "").startsWith("Arrived")
     );
   };
   return (
@@ -100,7 +108,11 @@ export default function ParentDashboard() {
           >
             <View style={styles.cardHeader}>
               <View style={styles.avatar}>
-                <FontAwesome name="user" size={21} color={Colors.primaryDark} />
+                <ChildAvatar
+                  path={child.avatarPath}
+                  size={46}
+                  iconSize={19}
+                />
               </View>
 
               <View style={styles.childInfo}>

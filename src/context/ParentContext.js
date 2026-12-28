@@ -11,7 +11,7 @@ import { AuthContext } from "./AuthContext";
 
 export const ParentContext = createContext();
 
-const CHILD_SELECT = "*, drivers(name, phone, van)";
+const CHILD_SELECT = "*, drivers(name, phone, van, avatar_url, user_id)";
 
 function mapChild(row) {
   const driver = row.drivers || null;
@@ -32,6 +32,9 @@ function mapChild(row) {
     lastUpdated: row.last_updated,
     homeAddress: row.home_address,
     pickupLocation: row.pickup_location,
+    pickupLatitude: row.pickup_latitude ?? null,
+    pickupLongitude: row.pickup_longitude ?? null,
+    avatarPath: row.avatar_url || null,
     instructions: row.instructions,
     parentName: row.parent_name,
     parentEmail: row.parent_email,
@@ -40,6 +43,8 @@ function mapChild(row) {
     driverId: row.driver_id,
     driver: driver?.name || "",
     driverName: driver?.name || "",
+    driverAvatar: driver?.avatar_url || null,
+    driverUserId: driver?.user_id || null,
     phone: driver?.phone || "",
     driverPhone: driver?.phone || "",
     van: driver?.van || "",
@@ -68,6 +73,7 @@ function mapChangeRequest(row) {
     childName: row.child_name,
     className: row.class_name,
     school: row.school,
+    schoolId: row.school_id || null,
     parentName: row.parent_name,
     parentPhone: row.parent_phone,
     parentEmail: row.parent_email,
@@ -106,6 +112,9 @@ function childToRow(child) {
     last_updated: child.lastUpdated ?? child.last_updated ?? "",
     home_address: child.homeAddress ?? child.home_address ?? "",
     pickup_location: child.pickupLocation ?? child.pickup_location ?? "",
+    pickup_latitude: child.pickupLatitude ?? child.pickup_latitude ?? null,
+    pickup_longitude: child.pickupLongitude ?? child.pickup_longitude ?? null,
+    avatar_url: child.avatarPath ?? child.avatar_url ?? null,
     instructions: child.instructions ?? "",
     parent_name: child.parentName ?? child.parent_name ?? "",
     parent_email: child.parentEmail ?? child.parent_email ?? "",
@@ -119,12 +128,14 @@ export function ParentProvider({ children }) {
   const [childrenList, setChildrenList] = useState([]);
   const [absenceRequests, setAbsenceRequests] = useState([]);
   const [driverChangeRequests, setDriverChangeRequests] = useState([]);
+  const [journeysList, setJourneysList] = useState([]);
 
   const refresh = useCallback(async () => {
     if (!user?.id) {
       setChildrenList([]);
       setAbsenceRequests([]);
       setDriverChangeRequests([]);
+      setJourneysList([]);
       return;
     }
 
@@ -148,7 +159,7 @@ export function ParentProvider({ children }) {
         : Promise.resolve({ data: [], error: null }),
       supabase
         .from("driver_change_requests")
-        .select("*, drivers(name, phone, van)")
+        .select("*, drivers(name, phone, van, avatar_url, user_id)")
         .eq("parent_id", user.id)
         .order("created_at", { ascending: false }),
     ]);
@@ -167,12 +178,28 @@ export function ParentProvider({ children }) {
       if (driverIds.length > 0) {
         const { data: incoming } = await supabase
           .from("driver_change_requests")
-          .select("*, drivers(name, phone, van)")
+          .select("*, drivers(name, phone, van, avatar_url, user_id)")
           .in("new_driver_id", driverIds)
           .order("created_at", { ascending: false });
 
         driverChangeRows = [...driverChangeRows, ...(incoming || [])];
       }
+    }
+
+    // Journey rows for this parent's children (RLS already restricts
+    // to own children; the embed filter keeps the query explicit).
+    let journeyRows = [];
+    if (isParent && (childrenRes.data || []).length > 0) {
+      const { data } = await supabase
+        .from("journeys")
+        .select("*")
+        .in(
+          "child_id",
+          (childrenRes.data || []).map((child) => child.id),
+        )
+        .order("journey_date", { ascending: false });
+
+      journeyRows = data || [];
     }
 
     if (childrenRes.error) console.warn(childrenRes.error.message);
@@ -182,6 +209,7 @@ export function ParentProvider({ children }) {
     setChildrenList((childrenRes.data || []).map(mapChild));
     setAbsenceRequests((absencesRes.data || []).map(mapAbsenceRequest));
     setDriverChangeRequests(driverChangeRows.map(mapChangeRequest));
+    setJourneysList(journeyRows);
   }, [user]);
 
   useEffect(() => {
@@ -192,6 +220,14 @@ export function ParentProvider({ children }) {
   const getChildById = useCallback(
     (id) => childrenList.find((child) => String(child.id) === String(id)),
     [childrenList],
+  );
+
+  const getChildJourneys = useCallback(
+    (childId) =>
+      journeysList.filter(
+        (journey) => String(journey.child_id) === String(childId),
+      ),
+    [journeysList],
   );
 
   const updateChildStatus = useCallback(
@@ -214,6 +250,58 @@ export function ParentProvider({ children }) {
     },
     [refresh],
   );
+
+  // Save map-picked pickup coordinates for own child.
+  const updateChildPickupLocation = useCallback(
+    async (id, { latitude, longitude }) => {
+      const { error } = await supabase
+        .from("children")
+        .update({
+          pickup_latitude: latitude ?? null,
+          pickup_longitude: longitude ?? null,
+        })
+        .eq("id", id);
+
+      if (error) {
+        console.warn("Could not save pickup location:", error.message);
+        throw error;
+      }
+
+      setChildrenList((previous) =>
+        previous.map((child) =>
+          String(child.id) === String(id)
+            ? {
+                ...child,
+                pickupLatitude: latitude ?? null,
+                pickupLongitude: longitude ?? null,
+              }
+            : child,
+        ),
+      );
+    },
+    [],
+  );
+
+  // Save/replace the child's profile photo (private child-photos bucket).
+  const updateChildAvatar = useCallback(async (id, avatarPath) => {
+    const { error } = await supabase
+      .from("children")
+      .update({ avatar_url: avatarPath || null })
+      .eq("id", id);
+
+    if (error) {
+      console.warn("Could not save child photo:", error.message);
+      throw error;
+    }
+
+    setChildrenList((previous) =>
+      previous.map((child) =>
+        String(child.id) === String(id)
+          ? { ...child, avatarPath: avatarPath || null }
+          : child,
+      ),
+    );
+  }, []);
 
   const addChild = useCallback(
     async (child) => {
@@ -282,6 +370,7 @@ export function ParentProvider({ children }) {
         child_name: request.childName || "",
         class_name: request.className || "",
         school: request.school || "",
+        school_id: request.schoolId || request.school_id || null,
         parent_name: request.parentName || "",
         parent_phone: request.parentPhone || "",
         parent_email: request.parentEmail || "",
@@ -292,7 +381,7 @@ export function ParentProvider({ children }) {
         drop_time: request.dropTime || "",
         status: "Pending",
       })
-      .select("*, drivers(name, phone, van)")
+      .select("*, drivers(name, phone, van, avatar_url, user_id)")
       .single();
 
     if (error) {
@@ -304,6 +393,20 @@ export function ParentProvider({ children }) {
       mapChangeRequest(data),
       ...previous,
     ]);
+
+    // Let the requested driver know a change request is waiting.
+    const newDriverUserId = data?.drivers?.user_id;
+    if (newDriverUserId) {
+      await supabase.from("notifications").insert({
+        recipient_id: newDriverUserId,
+        recipient_role: "driver",
+        title: "Driver Change Request",
+        message: `${data.parent_name || "A parent"} wants to move ${data.child_name || "a child"} to your van (${data.school || "school not specified"}).`,
+        type: "driver_change",
+        related_id: String(data.id),
+        is_read: false,
+      });
+    }
   }, [user?.id]);
 
   const getDriverChangeRequests = useCallback(
@@ -316,9 +419,13 @@ export function ParentProvider({ children }) {
 
   const updateDriverChangeRequest = useCallback(
     async (id, status) => {
+      const request = driverChangeRequests.find(
+        (item) => String(item.id) === String(id),
+      );
+
       setDriverChangeRequests((previous) =>
-        previous.map((request) =>
-          String(request.id) === String(id) ? { ...request, status } : request,
+        previous.map((item) =>
+          String(item.id) === String(id) ? { ...item, status } : item,
         ),
       );
 
@@ -330,9 +437,27 @@ export function ParentProvider({ children }) {
       if (error) {
         console.warn("Could not update change request:", error.message);
         refresh();
+        return;
+      }
+
+      // Tell the parent when the new driver accepts or rejects.
+      if (
+        request?.parentId &&
+        (status === "Accepted" || status === "Rejected")
+      ) {
+        const verb = status === "Accepted" ? "accepted" : "rejected";
+        await supabase.from("notifications").insert({
+          recipient_id: request.parentId,
+          recipient_role: "parent",
+          title: `Driver Change ${status}`,
+          message: `${request.newDriver || "The driver"} ${verb} the driver change request for ${request.childName || "your child"}.`,
+          type: "driver_change",
+          related_id: String(id),
+          is_read: false,
+        });
       }
     },
-    [refresh],
+    [driverChangeRequests, refresh],
   );
 
   const value = useMemo(
@@ -340,9 +465,13 @@ export function ParentProvider({ children }) {
       childrenList,
       absenceRequests,
       driverChangeRequests,
+      journeysList,
       addChild,
       getChildById,
+      getChildJourneys,
       updateChildStatus,
+      updateChildPickupLocation,
+      updateChildAvatar,
       addAbsenceRequest,
       addDriverChangeRequest,
       getDriverChangeRequests,
@@ -353,9 +482,13 @@ export function ParentProvider({ children }) {
       childrenList,
       absenceRequests,
       driverChangeRequests,
+      journeysList,
       addChild,
       getChildById,
+      getChildJourneys,
       updateChildStatus,
+      updateChildPickupLocation,
+      updateChildAvatar,
       addAbsenceRequest,
       addDriverChangeRequest,
       getDriverChangeRequests,

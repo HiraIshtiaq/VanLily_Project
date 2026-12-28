@@ -1,5 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback } from "react";
 import {
   Pressable,
   ScrollView,
@@ -7,18 +8,28 @@ import {
   Text,
   View,
 } from "react-native";
+import ChildAvatar from "../../components/ChildAvatar";
 import Header from "../../components/Header";
 import { useDriver } from "../../hooks/useDriver";
 import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function DriverStudents() {
   const router = useRouter();
-  const { students } = useDriver();
+  const { students, refresh } = useDriver();
+
+  // Refresh on focus so newly uploaded child photos appear.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
 
   function getStatusColor(status) {
-    if (status === "Arrived") return Colors.primary;
+    if (status === "Arrived" || status?.startsWith("Arrived"))
+      return Colors.primary;
     if (status === "Absent") return Colors.danger;
-    if (status === "Approaching") return Colors.accent;
+    if (status === "Approaching" || status === "Driver on the way")
+      return Colors.accent;
     return Colors.muted;
   }
 
@@ -74,11 +85,7 @@ export default function DriverStudents() {
               }
             >
               <View style={styles.studentIcon}>
-                <FontAwesome
-                  name="child"
-                  size={20}
-                  color={Colors.primaryDark}
-                />
+                <ChildAvatar path={student.avatarPath} size={30} iconSize={15} />
               </View>
 
               <View style={styles.studentInfo}>

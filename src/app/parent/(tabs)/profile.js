@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
+import IdentityCard from "../../../components/IdentityCard";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function Profile() {
@@ -74,6 +75,8 @@ export default function Profile() {
           </View>
         </View>
       </View>
+
+      <IdentityCard />
 
       <Pressable
         style={({ pressed }) => [

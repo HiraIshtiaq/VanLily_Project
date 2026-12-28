@@ -44,7 +44,10 @@ export default function DriverRequests() {
       year: "numeric",
     });
 
-    const schoolLink = await findSchoolLink(driver.id, request.school);
+    const schoolLink = request.schoolId
+      ? null
+      : await findSchoolLink(driver.id, request.school);
+    const resolvedSchoolId = request.schoolId || schoolLink?.school_id || null;
 
     const student = {
       id: String(request.childId || ""),
@@ -52,7 +55,7 @@ export default function DriverRequests() {
       name: request.childName,
       className: request.className,
       school: request.school,
-      schoolId: schoolLink?.school_id || null,
+      schoolId: resolvedSchoolId,
       driverId: driver.id,
       driver: driver.name,
       driverName: driver.name,
@@ -118,7 +121,10 @@ export default function DriverRequests() {
     // The request carries every field needed to reassign the child,
     // so we don't need to read the child row first (the new driver
     // may not be allowed to read it until the request is accepted).
-    const schoolLink = await findSchoolLink(driver.id, request.school);
+    const schoolLink = request.schoolId
+      ? null
+      : await findSchoolLink(driver.id, request.school);
+    const resolvedSchoolId = request.schoolId || schoolLink?.school_id || null;
 
     const updatedStudent = {
       id: String(request.childId),
@@ -126,7 +132,7 @@ export default function DriverRequests() {
       name: request.childName,
       className: request.className,
       school: request.school,
-      schoolId: schoolLink?.school_id || null,
+      schoolId: resolvedSchoolId,
       parentId: request.parentId,
       parentName: request.parentName,
       parentPhone: request.parentPhone,

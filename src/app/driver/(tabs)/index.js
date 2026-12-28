@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import { useDriver } from "../../../hooks/useDriver";
+import { useLocationSharing } from "../../../hooks/useLocationSharing";
 import { useNotifications } from "../../../hooks/useNotifications";
 import { useParent } from "../../../hooks/useParent";
 import { useTransport } from "../../../hooks/useTransport";
@@ -25,6 +26,7 @@ export default function DriverHome() {
   const { getDriverRequests } = useTransport();
   const { getDriverChangeRequests } = useParent();
   const { notifyStudentsParents } = useNotifications();
+  const { sharing, statusMessage, startTrip, endTrip } = useLocationSharing();
 
   const requests = driver ? getDriverRequests(driver.id) : [];
   const changeRequests = driver ? getDriverChangeRequests(driver.id) : [];
@@ -196,6 +198,48 @@ export default function DriverHome() {
         >
           <FontAwesome name="stop-circle" size={20} color={Colors.surface} />
           <Text style={styles.serviceButtonText}>End Service</Text>
+        </Pressable>
+      </View>
+
+      <Text style={styles.sectionTitle}>Live Location Sharing</Text>
+
+      <View style={styles.locationCard}>
+        <View style={styles.locationIconWrap}>
+          <FontAwesome
+            name={sharing ? "location-arrow" : "map-marker"}
+            size={18}
+            color={sharing ? Colors.surface : Colors.primaryDark}
+          />
+        </View>
+
+        <View style={styles.locationInfo}>
+          <Text style={styles.locationTitle}>
+            {sharing ? "Trip in progress" : "Share your trip"}
+          </Text>
+          <Text style={styles.locationSubtitle}>
+            {statusMessage ||
+              (sharing
+                ? "Parents can see your live location."
+                : "Start sharing so parents can track your van.")}
+          </Text>
+        </View>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.locationButton,
+            sharing ? styles.locationButtonEnd : styles.locationButtonStart,
+            pressed && styles.pressed,
+          ]}
+          onPress={sharing ? endTrip : startTrip}
+        >
+          <FontAwesome
+            name={sharing ? "stop" : "play"}
+            size={13}
+            color={Colors.surface}
+          />
+          <Text style={styles.locationButtonText}>
+            {sharing ? "End Trip" : "Start Trip"}
+          </Text>
         </Pressable>
       </View>
 
@@ -453,6 +497,59 @@ const styles = StyleSheet.create({
   serviceButtonText: {
     color: Colors.surface,
     fontSize: 14,
+    fontWeight: "700",
+  },
+  locationCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 28,
+    ...Shadows.card,
+  },
+  locationIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  locationInfo: {
+    flex: 1,
+  },
+  locationTitle: {
+    color: Colors.ink,
+    fontSize: 14.5,
+    fontWeight: "700",
+  },
+  locationSubtitle: {
+    color: Colors.muted,
+    fontSize: 11.5,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: Radius.md,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  locationButtonStart: {
+    backgroundColor: Colors.primary,
+  },
+  locationButtonEnd: {
+    backgroundColor: Colors.danger,
+  },
+  locationButtonText: {
+    color: Colors.surface,
+    fontSize: 12.5,
     fontWeight: "700",
   },
   actionCard: {

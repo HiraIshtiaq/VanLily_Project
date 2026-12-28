@@ -1,4 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useEffect, useState } from "react";
 import {
@@ -18,7 +19,7 @@ import { useTransport } from "../../../hooks/useTransport";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverDetails() {
-  const { id, childId, childName, className, school, isNewChild } =
+  const { id, childId, childName, className, school, schoolId, isNewChild } =
     useLocalSearchParams();
 
   const router = useRouter();
@@ -106,6 +107,7 @@ export default function DriverDetails() {
         childName: String(childName),
         className: String(className),
         school: String(school),
+        schoolId: schoolId ? String(schoolId) : null,
         isNewChild: isNewChild === "true",
         parentName: parentName.trim(),
         parentPhone: parentPhone.trim(),
@@ -147,9 +149,17 @@ export default function DriverDetails() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.driverCard}>
-          <View style={styles.driverIcon}>
-            <FontAwesome name="user" size={26} color={Colors.primaryDark} />
-          </View>
+          {driver.avatarUrl ? (
+            <Image
+              source={{ uri: driver.avatarUrl }}
+              style={styles.driverAvatar}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={styles.driverIcon}>
+              <FontAwesome name="user" size={26} color={Colors.primaryDark} />
+            </View>
+          )}
 
           <Text style={styles.driverName}>{driver.name}</Text>
           <View style={styles.driverMetaRow}>
@@ -343,6 +353,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
+    marginBottom: 12,
+  },
+  driverAvatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 21,
     marginBottom: 12,
   },
   driverName: {

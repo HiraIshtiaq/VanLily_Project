@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 // entry keeps the shape the UI already expects:
 // { schoolId, name, pickupTime, dropTime, pickupAreas, dropAreas }
 export const DRIVER_WITH_SCHOOLS_SELECT =
-  "*, driver_schools(school_id, pickup_time, drop_time, pickup_areas, drop_areas, schools(name))";
+  "*, driver_schools(school_id, pickup_time, drop_time, pickup_areas, drop_areas, schools(name, latitude, longitude))";
 
 export function mapDriverSchools(row) {
   const links = row.driver_schools || [];
@@ -16,6 +16,8 @@ export function mapDriverSchools(row) {
     dropTime: link.drop_time || "",
     pickupAreas: link.pickup_areas || [],
     dropAreas: link.drop_areas || [],
+    latitude: link.schools?.latitude ?? null,
+    longitude: link.schools?.longitude ?? null,
   }));
 }
 
@@ -26,6 +28,7 @@ export function mapDriver(row) {
     phone: row.phone,
     van: row.van,
     capacity: row.capacity,
+    avatarUrl: row.avatar_url || null,
     schools: mapDriverSchools(row),
     availableSeats: row.capacity || 0,
   };

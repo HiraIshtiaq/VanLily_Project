@@ -6,7 +6,9 @@ export const AuthContext = createContext(null);
 async function fetchProfile(userId) {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, name, phone, role")
+    .select(
+      "id, name, phone, role, cnic_number, cnic_front_path, cnic_back_path",
+    )
     .eq("id", userId)
     .maybeSingle();
 
@@ -27,6 +29,9 @@ function buildUser(authUser, profile) {
     email: authUser.email || "",
     phone: profile?.phone || authUser.user_metadata?.phone || "",
     role: profile?.role || null,
+    cnicNumber: profile?.cnic_number || "",
+    cnicFrontPath: profile?.cnic_front_path || null,
+    cnicBackPath: profile?.cnic_back_path || null,
   };
 }
 
@@ -152,6 +157,35 @@ export function AuthProvider({ children }) {
     setUser({ ...user, role: selectedRole });
   }
 
+  // Save CNIC details on the caller's own profile row.
+  // Only the columns provided are updated.
+  async function updateIdentity({ cnicNumber, cnicFrontPath, cnicBackPath }) {
+    if (!user) {
+      throw new Error("Please sign in first.");
+    }
+
+    const updates = {};
+    if (cnicNumber !== undefined) updates.cnic_number = cnicNumber;
+    if (cnicFrontPath !== undefined)
+      updates.cnic_front_path = cnicFrontPath;
+    if (cnicBackPath !== undefined) updates.cnic_back_path = cnicBackPath;
+
+    const { error } = await supabase
+      .from("profiles")
+      .update(updates)
+      .eq("id", user.id);
+
+    if (error) {
+      throw new Error("Unable to save identity details. Please try again.");
+    }
+
+    const profile = await fetchProfile(user.id);
+    setUser(buildUser(
+      { id: user.id, email: user.email, user_metadata: {} },
+      profile,
+    ));
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     setUser(null);
@@ -165,6 +199,7 @@ export function AuthProvider({ children }) {
         signUp,
         signIn,
         setRole,
+        updateIdentity,
         signOut,
       }}
     >

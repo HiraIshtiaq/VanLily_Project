@@ -1,4 +1,5 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -24,6 +25,7 @@ export default function FindDrivers() {
   const [childName, setChildName] = useState("");
   const [className, setClassName] = useState("");
   const [school, setSchool] = useState("");
+  const [schoolId, setSchoolId] = useState("");
   const newChildCounter = useRef(0);
 
   useEffect(() => {
@@ -31,11 +33,11 @@ export default function FindDrivers() {
   }, []);
 
   const allSchools = [
-    ...new Set(
-      drivers.flatMap((driver) =>
-        (driver.schools || []).map((item) => item.name),
-      ),
-    ),
+    ...new Map(
+      drivers
+        .flatMap((driver) => driver.schools || [])
+        .map((item) => [item.name, { name: item.name, schoolId: item.schoolId }]),
+    ).values(),
   ];
 
   const filteredDrivers = drivers.filter(
@@ -50,12 +52,14 @@ export default function FindDrivers() {
       setChildName("");
       setClassName("");
       setSchool("");
+      setSchoolId("");
     } else {
       setSelectedChild(child);
       setAddingNewChild(false);
       setChildName(child.name);
       setClassName(child.className || "");
       setSchool(child.school || "");
+      setSchoolId(child.schoolId || "");
     }
   }
 
@@ -65,12 +69,14 @@ export default function FindDrivers() {
       setChildName("");
       setClassName("");
       setSchool("");
+      setSchoolId("");
     } else {
       setAddingNewChild(true);
       setSelectedChild(null);
       setChildName("");
       setClassName("");
       setSchool("");
+      setSchoolId("");
     }
   }
 
@@ -78,6 +84,15 @@ export default function FindDrivers() {
     if (!childName.trim() || !className.trim() || !school) {
       return;
     }
+
+    // schoolId is the shared catalog id — resolve it from any driver
+    // serving this school if the child row didn't carry one.
+    const resolvedSchoolId =
+      schoolId ||
+      drivers
+        .flatMap((item) => item.schools || [])
+        .find((item) => item.name === school)?.schoolId ||
+      "";
 
     router.push({
       pathname: `/parent/find-drivers/${driver.id}`,
@@ -88,6 +103,7 @@ export default function FindDrivers() {
         childName: childName.trim(),
         className: className.trim(),
         school,
+        schoolId: resolvedSchoolId,
         isNewChild: addingNewChild ? "true" : "false",
       },
     });
@@ -218,13 +234,16 @@ export default function FindDrivers() {
 
             {allSchools.map((item) => (
               <Pressable
-                key={item}
+                key={item.name}
                 style={({ pressed }) => [
                   styles.childOption,
-                  school === item && styles.selectedOption,
+                  school === item.name && styles.selectedOption,
                   pressed && styles.pressed,
                 ]}
-                onPress={() => setSchool(item)}
+                onPress={() => {
+                  setSchool(item.name);
+                  setSchoolId(item.schoolId || "");
+                }}
               >
                 <View style={styles.childOptionLeft}>
                   <View style={styles.schoolIcon}>
@@ -234,13 +253,13 @@ export default function FindDrivers() {
                       color={Colors.primaryDark}
                     />
                   </View>
-                  <Text style={styles.name}>{item}</Text>
+                  <Text style={styles.name}>{item.name}</Text>
                 </View>
 
                 <FontAwesome
-                  name={school === item ? "check-circle" : "circle-o"}
+                  name={school === item.name ? "check-circle" : "circle-o"}
                   size={21}
-                  color={school === item ? Colors.primary : Colors.border}
+                  color={school === item.name ? Colors.primary : Colors.border}
                 />
               </Pressable>
             ))}
@@ -273,13 +292,21 @@ export default function FindDrivers() {
                   onPress={() => openDriver(driver)}
                 >
                   <View style={styles.topRow}>
-                    <View style={styles.iconBox}>
-                      <FontAwesome
-                        name="user"
-                        size={20}
-                        color={Colors.primaryDark}
+                    {driver.avatarUrl ? (
+                      <Image
+                        source={{ uri: driver.avatarUrl }}
+                        style={styles.driverAvatar}
+                        contentFit="cover"
                       />
-                    </View>
+                    ) : (
+                      <View style={styles.iconBox}>
+                        <FontAwesome
+                          name="user"
+                          size={20}
+                          color={Colors.primaryDark}
+                        />
+                      </View>
+                    )}
 
                     <View style={styles.driverInfo}>
                       <Text style={styles.name}>{driver.name}</Text>
@@ -507,6 +534,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primarySoft,
     justifyContent: "center",
     alignItems: "center",
+  },
+  driverAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
   },
   driverInfo: {
     flex: 1,

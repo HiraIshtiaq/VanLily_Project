@@ -1,11 +1,18 @@
+import { router } from "expo-router";
+import * as Notifications from "expo-notifications";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import {
+  registerForPushNotificationsAsync,
+  unregisterPushToken,
+} from "../lib/pushNotifications";
 import { supabase } from "../lib/supabase";
 import { AuthContext } from "./AuthContext";
 
@@ -39,9 +46,42 @@ async function resolveDriverProfileId(phone) {
   return data?.user_id || null;
 }
 
+// Maps a tapped push's data payload to an in-app route. Falls back
+// to the role's notification centre when nothing specific matches.
+function routeForPush(data, role) {
+  const isParent = role === "Parent";
+  const base = isParent ? "/parent" : "/driver";
+  const relatedId = data?.relatedId || "";
+
+  if (data?.type === "journey" && relatedId) {
+    return isParent
+      ? `/parent/child/${relatedId}`
+      : `/driver/student/${relatedId}`;
+  }
+
+  if (data?.type === "absence" || data?.type === "school") {
+    return `${base}/(tabs)/notification`;
+  }
+
+  if (
+    data?.type === "transport" ||
+    data?.type === "request" ||
+    data?.type === "driver_change"
+  ) {
+    return isParent ? "/parent/requests" : "/driver/requests";
+  }
+
+  return `${base}/(tabs)/notification`;
+}
+
 export function NotificationsProvider({ children }) {
   const { user } = useContext(AuthContext);
   const [notifications, setNotifications] = useState([]);
+  const userRef = useRef(user);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const refresh = useCallback(async () => {
     if (!user?.id) {
@@ -69,6 +109,38 @@ export function NotificationsProvider({ children }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
+
+  // Register the Expo push token whenever a user signs in, and remove
+  // it on sign-out / account switch so pushes never reach the wrong
+  // account on a shared device.
+  useEffect(() => {
+    if (user?.id) {
+      registerForPushNotificationsAsync(user.id);
+    } else {
+      unregisterPushToken();
+    }
+  }, [user?.id]);
+
+  // Tap handling: warm (listener) and cold-start (last response)
+  // notification taps both route to the relevant screen.
+  useEffect(() => {
+    function openFromResponse(response) {
+      const data = response?.notification?.request?.content?.data;
+      if (!data) return;
+      router.push(routeForPush(data, userRef.current?.role));
+    }
+
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener(openFromResponse);
+
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response) openFromResponse(response);
+      })
+      .catch(() => {});
+
+    return () => subscription.remove();
+  }, []);
 
   // NOTE: we intentionally do NOT use .select() here. PostgREST applies
   // the SELECT policy to RETURNING rows, and a notification is always
