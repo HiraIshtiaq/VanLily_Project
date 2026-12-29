@@ -1,10 +1,12 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useContext } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 import { AuthContext } from "../../../context/AuthContext";
 import { useNotifications } from "../../../hooks/useNotifications";
+import { notificationRoute } from "../../../lib/notificationRoutes";
 
 export default function DriverNotifications() {
   const { user } = useContext(AuthContext);
@@ -22,6 +24,12 @@ export default function DriverNotifications() {
   const unreadCount = notifications.filter(
     (notification) => !notification.isRead,
   ).length;
+
+  function openNotification(notification) {
+    markAsRead(notification.id);
+    const route = notificationRoute(notification, "Driver");
+    if (route) router.navigate(route);
+  }
 
   function getIcon(type) {
     if (type === "absence") return "calendar-times-o";
@@ -53,7 +61,7 @@ export default function DriverNotifications() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={styles.heading}>Notifications</Text>
           <Text style={styles.subtitle}>
             Stay updated with your student requests and activities.
@@ -124,7 +132,7 @@ export default function DriverNotifications() {
               !notification.isRead && styles.unreadCard,
               pressed && styles.pressed,
             ]}
-            onPress={() => markAsRead(notification.id)}
+            onPress={() => openNotification(notification)}
           >
             <View
               style={[
@@ -172,7 +180,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
+  headerText: {
+    flex: 1,
+  },
   header: {
+    gap: 12,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

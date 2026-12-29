@@ -1,9 +1,3 @@
-// Journey stage definitions shared by driver and parent screens.
-//
-// pickup = home -> school, drop = school -> home.
-// Stages progress linearly; 'scheduled' means the journey exists
-// (possibly for a future date) but the driver has not started it.
-
 export const PICKUP = "pickup";
 export const DROP = "drop";
 
@@ -37,7 +31,6 @@ const STAGE_LABELS = {
   arrived_home: "Dropped at home",
 };
 
-// Button text the driver taps to advance to the NEXT stage.
 const NEXT_ACTION_LABELS = {
   scheduled: "Start Journey",
   en_route_pickup: "Mark Picked Up",
@@ -79,10 +72,42 @@ export function journeyActionLabel(journey) {
   return label?.[journey.direction] || "Update Status";
 }
 
-// Local YYYY-MM-DD for today (+ optional day offset).
-export function journeyDateString(offsetDays = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offsetDays);
+export function journeyHistoryLabel(journey, today) {
+  if (journey.journey_date < today && !isJourneyCompleted(journey)) {
+    return "Not completed";
+  }
+  return journeyStageLabel(journey);
+}
+
+export const CHILD_STATUS_BY_STAGE = {
+  en_route_pickup: "Driver on the way",
+  picked_up: "Picked Up",
+  en_route_school: "On the way to school",
+  en_route_home: "On the way home",
+  arrived_school: "Arrived at school",
+  arrived_home: "Arrived home",
+};
+
+export function childStatusForDay(child, journeys, today) {
+  const started = (journeys || []).filter(
+    (journey) =>
+      String(journey.child_id) === String(child.id) &&
+      journey.journey_date === today &&
+      CHILD_STATUS_BY_STAGE[journey.stage],
+  );
+  const current =
+    started.find((journey) => !isJourneyCompleted(journey)) ||
+    started.find((journey) => journey.direction === DROP) ||
+    started[0];
+
+  if (current) return CHILD_STATUS_BY_STAGE[current.stage];
+  return Object.values(CHILD_STATUS_BY_STAGE).includes(child.status)
+    ? "Assigned"
+    : child.status;
+}
+
+export function journeyDateString(value) {
+  const date = value ? new Date(value) : new Date();
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
@@ -92,15 +117,20 @@ export function journeyDateString(offsetDays = 0) {
 export function formatJourneyDate(dateStr) {
   if (!dateStr) return "";
   const date = new Date(`${dateStr}T00:00:00`);
-  const today = journeyDateString();
-  const tomorrow = journeyDateString(1);
-  if (dateStr === today) return "Today";
-  if (dateStr === tomorrow) return "Tomorrow";
+  if (dateStr === journeyDateString()) return "Today";
   return date.toLocaleDateString([], {
     weekday: "short",
     day: "numeric",
     month: "short",
   });
+}
+
+export function formatTimeAgo(iso, now = Date.now()) {
+  if (!iso) return "";
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return `at ${formatJourneyTime(iso)}`;
 }
 
 export function formatJourneyTime(iso) {

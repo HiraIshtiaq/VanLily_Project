@@ -1,6 +1,3 @@
--- Allow the NEW driver in a driver_change_request to see the child
--- and update the assignment when they accept the request.
-
 create policy "Drivers read children via change requests"
   on public.children for select
   to authenticated

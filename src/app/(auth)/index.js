@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, Radius, Shadows } from "../../constants/design";
 
@@ -8,8 +8,13 @@ export default function Welcome() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 30 },
+      ]}
+    >
 
       <View style={styles.brandRow}>
         <View style={styles.logo}>
@@ -44,7 +49,7 @@ export default function Welcome() {
             styles.primaryButton,
             pressed && styles.pressed,
           ]}
-          onPress={() => router.push("/(auth)/login")}
+          onPress={() => router.navigate("/(auth)/login")}
         >
           <Text style={styles.primaryButtonText}>Login</Text>
           <FontAwesome name="arrow-right" size={15} color={Colors.surface} />
@@ -55,24 +60,28 @@ export default function Welcome() {
             styles.secondaryButton,
             pressed && styles.pressed,
           ]}
-          onPress={() => router.push("/(auth)/signup")}
+          onPress={() => router.navigate("/(auth)/signup")}
         >
           <Text style={styles.secondaryButtonText}>Create Account</Text>
         </Pressable>
 
         <Text style={styles.footer}>Safe rides. Happy families.</Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+
+  container: {
+    flexGrow: 1,
     paddingHorizontal: 26,
     justifyContent: "space-between",
-    paddingBottom: 30,
+    gap: 24,
   },
 
   brandRow: {

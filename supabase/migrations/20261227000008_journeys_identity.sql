@@ -1,8 +1,3 @@
--- ============================================================
--- journeys: one row per child per direction per day.
--- direction: 'pickup' = home -> school, 'drop' = school -> home.
--- stage tracks live progress; completed journeys stay as history.
--- ============================================================
 create table public.journeys (
   id uuid primary key default gen_random_uuid(),
   child_id uuid not null references public.children(id) on delete cascade,
@@ -32,7 +27,6 @@ create index journeys_driver_id_idx on public.journeys(driver_id);
 
 alter table public.journeys enable row level security;
 
--- Parents read journeys of their own children.
 create policy "Parents read own children journeys"
   on public.journeys for select
   to authenticated
@@ -42,7 +36,6 @@ create policy "Parents read own children journeys"
     )
   );
 
--- Drivers read journeys for children assigned to them.
 create policy "Drivers read assigned children journeys"
   on public.journeys for select
   to authenticated
@@ -55,7 +48,6 @@ create policy "Drivers read assigned children journeys"
     )
   );
 
--- Drivers create journeys only for their own students.
 create policy "Drivers insert own student journeys"
   on public.journeys for insert
   to authenticated
@@ -71,7 +63,6 @@ create policy "Drivers insert own student journeys"
     )
   );
 
--- Drivers update journeys only for their own students.
 create policy "Drivers update own student journeys"
   on public.journeys for update
   to authenticated
@@ -89,10 +80,6 @@ create policy "Drivers update own student journeys"
     )
   );
 
--- ============================================================
--- Identity / CNIC fields (private — profiles are owner-only).
--- drivers.avatar_url is the public profile photo path/URL.
--- ============================================================
 alter table public.profiles
   add column if not exists cnic_number text,
   add column if not exists cnic_front_path text,
@@ -101,18 +88,12 @@ alter table public.profiles
 alter table public.drivers
   add column if not exists avatar_url text;
 
--- ============================================================
--- Storage buckets.
--- avatars: public read (profile photos are shown to parents).
--- cnic-docs: fully private, owner-folder only.
--- ============================================================
 insert into storage.buckets (id, name, public)
 values
   ('avatars', 'avatars', true),
   ('cnic-docs', 'cnic-docs', false)
 on conflict (id) do nothing;
 
--- avatars: anyone can view, only the owner folder can be written.
 create policy "Avatar images are publicly readable"
   on storage.objects for select
   to public
@@ -142,7 +123,6 @@ create policy "Users delete own avatar"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- cnic-docs: strictly private — owner folder only, no public read.
 create policy "Users read own CNIC documents"
   on storage.objects for select
   to authenticated

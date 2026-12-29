@@ -1,8 +1,5 @@
 import { supabase } from "./supabase";
 
-// Loads drivers together with the schools they serve. Each school
-// entry keeps the shape the UI already expects:
-// { schoolId, name, pickupTime, dropTime, pickupAreas, dropAreas }
 export const DRIVER_WITH_SCHOOLS_SELECT =
   "*, driver_schools(school_id, pickup_time, drop_time, pickup_areas, drop_areas, schools(name, latitude, longitude))";
 
@@ -41,13 +38,12 @@ export async function fetchDriversWithSchools() {
 
   if (error) {
     console.warn("Could not load drivers:", error.message);
-    return [];
+    return null;
   }
 
   return (data || []).map(mapDriver);
 }
 
-// Finds the schools.id for a driver + school name pair.
 export async function findSchoolLink(driverId, schoolName) {
   const { data, error } = await supabase
     .from("driver_schools")

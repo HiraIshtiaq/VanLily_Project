@@ -1,11 +1,3 @@
--- ============================================================
--- Peer CNIC visibility.
--- profiles stays owner-only; this security-definer function
--- returns CNIC fields ONLY when the caller is connected to the
--- target through a child transport assignment:
---   - caller is the parent of a child assigned to target's driver
---   - caller is a driver whose student belongs to target parent
--- ============================================================
 create or replace function public.get_peer_cnic(target uuid)
 returns table (
   cnic_number text,
@@ -21,7 +13,6 @@ as $$
   from public.profiles p
   where p.id = target
     and (
-      -- target operates a driver record serving one of my children
       p.id in (
         select d.user_id
         from public.drivers d
@@ -29,7 +20,6 @@ as $$
         where c.parent_id = auth.uid()
       )
       or
-      -- target is the parent of one of my students
       p.id in (
         select c.parent_id
         from public.children c
@@ -43,11 +33,6 @@ $$;
 revoke all on function public.get_peer_cnic(uuid) from public, anon;
 grant execute on function public.get_peer_cnic(uuid) to authenticated;
 
--- ============================================================
--- Storage: allow a connected peer to READ (signed-url) the
--- other party's CNIC images in the private cnic-docs bucket.
--- Folder name = owner's auth uid.
--- ============================================================
 create policy "Connected peers read CNIC documents"
   on storage.objects for select
   to authenticated

@@ -1,11 +1,3 @@
--- School management: a shared schools catalog plus a many-to-many
--- driver_schools link that also stores the per-driver route details
--- (pickup/drop times and areas) the app already displays.
--- Existing drivers.schools jsonb data is migrated, nothing is deleted.
-
--- ============================================================
--- schools: catalog of school names
--- ============================================================
 create table public.schools (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
@@ -14,23 +6,16 @@ create table public.schools (
 
 alter table public.schools enable row level security;
 
--- Any signed-in user can read the catalog (parents browse it,
--- drivers pick from it when adding a school).
 create policy "Authenticated users read schools"
   on public.schools for select
   to authenticated
   using (true);
 
--- Any signed-in user may add a new school name; the unique
--- constraint prevents duplicates.
 create policy "Authenticated users create schools"
   on public.schools for insert
   to authenticated
   with check (true);
 
--- ============================================================
--- driver_schools: which schools each driver serves, with route info
--- ============================================================
 create table public.driver_schools (
   driver_id uuid not null references public.drivers(id) on delete cascade,
   school_id uuid not null references public.schools(id) on delete cascade,
@@ -46,14 +31,11 @@ create index driver_schools_school_id_idx on public.driver_schools(school_id);
 
 alter table public.driver_schools enable row level security;
 
--- Everyone signed in can see which schools a driver serves (parents
--- need this to pick a school and see route times).
 create policy "Authenticated users read driver schools"
   on public.driver_schools for select
   to authenticated
   using (true);
 
--- Only the owning driver manages their school links.
 create policy "Drivers manage own school links"
   on public.driver_schools for insert
   to authenticated
@@ -81,8 +63,6 @@ create policy "Drivers delete own school links"
     )
   );
 
--- A driver may rename a school they are linked to (the rename is
--- global since schools are a shared catalog).
 create policy "Drivers update schools they serve"
   on public.schools for update
   to authenticated
@@ -96,11 +76,6 @@ create policy "Drivers update schools they serve"
     )
   );
 
--- ============================================================
--- Migrate existing drivers.schools jsonb into the new tables.
--- Entries may be objects {name, pickupTime, dropTime, pickupAreas,
--- dropAreas} or plain strings; both are handled.
--- ============================================================
 do $$
 declare
   entry record;
@@ -156,16 +131,11 @@ begin
   end loop;
 end $$;
 
--- ============================================================
--- children.school_id: link each child to their school.
--- The existing children.school text column is kept for display.
--- ============================================================
 alter table public.children
   add column school_id uuid references public.schools(id) on delete set null;
 
 create index children_school_id_idx on public.children(school_id);
 
--- Backfill school_id by matching the stored school name.
 update public.children c
 set school_id = s.id
 from public.schools s

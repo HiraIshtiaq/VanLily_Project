@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useSegments } from "expo-router";
 import * as Notifications from "expo-notifications";
 import {
   createContext,
@@ -9,14 +9,19 @@ import {
   useRef,
   useState,
 } from "react";
+import { AppState, Platform } from "react-native";
 import {
+  hasPushToken,
   registerForPushNotificationsAsync,
-  unregisterPushToken,
+  showLocalFallback,
 } from "../lib/pushNotifications";
+import { homeRoute, notificationRoute } from "../lib/notificationRoutes";
 import { supabase } from "../lib/supabase";
 import { AuthContext } from "./AuthContext";
 
 export const NotificationsContext = createContext(null);
+
+const POLL_INTERVAL_MS = 30 * 1000;
 
 function mapNotification(row) {
   return {
@@ -46,51 +51,24 @@ async function resolveDriverProfileId(phone) {
   return data?.user_id || null;
 }
 
-// Maps a tapped push's data payload to an in-app route. Falls back
-// to the role's notification centre when nothing specific matches.
-function routeForPush(data, role) {
-  const isParent = role === "Parent";
-  const base = isParent ? "/parent" : "/driver";
-  const relatedId = data?.relatedId || "";
-
-  if (data?.type === "journey" && relatedId) {
-    return isParent
-      ? `/parent/child/${relatedId}`
-      : `/driver/student/${relatedId}`;
-  }
-
-  if (data?.type === "absence" || data?.type === "school") {
-    return `${base}/(tabs)/notification`;
-  }
-
-  if (
-    data?.type === "transport" ||
-    data?.type === "request" ||
-    data?.type === "driver_change"
-  ) {
-    return isParent ? "/parent/requests" : "/driver/requests";
-  }
-
-  return `${base}/(tabs)/notification`;
-}
-
 export function NotificationsProvider({ children }) {
-  const { user } = useContext(AuthContext);
+  const { user, checking } = useContext(AuthContext);
+  const [tappedPush, setTappedPush] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const userRef = useRef(user);
+  const seenRef = useRef({ userId: null, ids: null });
 
   useEffect(() => {
     userRef.current = user;
   }, [user]);
 
+  const userId = user?.id;
   const refresh = useCallback(async () => {
-    if (!user?.id) {
+    if (!userId) {
       setNotifications([]);
       return;
     }
 
-    // RLS returns only notifications this user may see:
-    // their own + parent-role broadcasts.
     const { data, error } = await supabase
       .from("notifications")
       .select("*")
@@ -98,55 +76,104 @@ export function NotificationsProvider({ children }) {
 
     if (error) {
       console.warn("Could not load notifications:", error.message);
-      setNotifications([]);
       return;
     }
 
-    setNotifications((data || []).map(mapNotification));
-  }, [user?.id]);
+    if (userRef.current?.id !== userId) return;
+
+    const rows = data || [];
+    const known =
+      seenRef.current.userId === userId ? seenRef.current.ids : null;
+    seenRef.current = {
+      userId: userId,
+      ids: new Set(rows.map((row) => row.id)),
+    };
+
+    if (known) {
+      rows
+        .filter((row) => !known.has(row.id) && !row.is_read)
+        .forEach(showLocalFallback);
+    }
+
+    setNotifications(rows.map(mapNotification));
+  }, [userId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
+
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") refresh();
+    }, POLL_INTERVAL_MS);
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+
+    return () => {
+      clearInterval(timer);
+      appState.remove();
+    };
   }, [refresh]);
 
-  // Register the Expo push token whenever a user signs in, and remove
-  // it on sign-out / account switch so pushes never reach the wrong
-  // account on a shared device.
   useEffect(() => {
-    if (user?.id) {
-      registerForPushNotificationsAsync(user.id);
-    } else {
-      unregisterPushToken();
-    }
-  }, [user?.id]);
+    if (!userId) return;
+    registerForPushNotificationsAsync(userId);
 
-  // Tap handling: warm (listener) and cold-start (last response)
-  // notification taps both route to the relevant screen.
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active" && !hasPushToken()) {
+        registerForPushNotificationsAsync(userId, { prompt: false });
+      }
+    });
+    return () => appState.remove();
+  }, [userId]);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const subscription = Notifications.addNotificationReceivedListener(() => {
+      refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+
   useEffect(() => {
     function openFromResponse(response) {
       const data = response?.notification?.request?.content?.data;
-      if (!data) return;
-      router.push(routeForPush(data, userRef.current?.role));
+      if (data) setTappedPush(data);
     }
 
     const subscription =
       Notifications.addNotificationResponseReceivedListener(openFromResponse);
 
     Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
-        if (response) openFromResponse(response);
-      })
+      .then(openFromResponse)
       .catch(() => {});
 
     return () => subscription.remove();
   }, []);
 
-  // NOTE: we intentionally do NOT use .select() here. PostgREST applies
-  // the SELECT policy to RETURNING rows, and a notification is always
-  // addressed to somebody else — the sender can never read it back, so
-  // the insert would be rejected with an RLS error. A plain insert only
-  // needs the INSERT policy (authenticated users may create).
+  const role = user?.role;
+  const segments = useSegments();
+  const pastLogin = segments.length > 0 && segments[0] !== "(auth)";
+  useEffect(() => {
+    if (!tappedPush || checking) return;
+    if (role && !pastLogin) return;
+
+    if (role) {
+      const meantFor = tappedPush.role;
+      if (!meantFor || meantFor === role.toLowerCase()) {
+        const home = homeRoute(role);
+        router.dismissTo(home);
+        router.push(
+          notificationRoute(tappedPush, role) || `${home}/notification`,
+          { withAnchor: true },
+        );
+      }
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTappedPush(null);
+    if (Platform.OS !== "web") Notifications.clearLastNotificationResponse();
+  }, [tappedPush, checking, role, pastLogin]);
+
   const insertNotification = useCallback(async (row) => {
     const { error } = await supabase.from("notifications").insert(row);
 
@@ -170,6 +197,11 @@ export function NotificationsProvider({ children }) {
         );
       }
 
+      if (!recipientId) {
+        console.warn("Notification not sent: recipient not found.");
+        return false;
+      }
+
       const saved = await insertNotification({
         recipient_id: recipientId,
         recipient_role: recipientRole,
@@ -181,17 +213,11 @@ export function NotificationsProvider({ children }) {
       });
 
       if (saved) await refresh();
+      return Boolean(saved);
     },
     [insertNotification, refresh],
   );
 
-  /**
-   * Sends a notification to the parents of the given students.
-   * Students carry `parentId` (the children.parent_id column), so each
-   * parent gets their own notification row. If no student has a linked
-   * parent, the notification is broadcast to every parent.
-   * Returns the number of notifications created.
-   */
   const notifyStudentsParents = useCallback(
     async (students, notification) => {
       const parentIds = new Set();
@@ -204,10 +230,10 @@ export function NotificationsProvider({ children }) {
 
       let sent = 0;
 
-      if (parentIds.size === 0) {
+      for (const parentId of parentIds) {
         if (
           await insertNotification({
-            recipient_id: null,
+            recipient_id: parentId,
             recipient_role: "parent",
             title: notification.title,
             message: notification.message,
@@ -216,23 +242,7 @@ export function NotificationsProvider({ children }) {
             is_read: false,
           })
         ) {
-          sent = 1;
-        }
-      } else {
-        for (const parentId of parentIds) {
-          if (
-            await insertNotification({
-              recipient_id: parentId,
-              recipient_role: "parent",
-              title: notification.title,
-              message: notification.message,
-              type: notification.type || "general",
-              related_id: notification.relatedId || "",
-              is_read: false,
-            })
-          ) {
-            sent += 1;
-          }
+          sent += 1;
         }
       }
 
@@ -292,15 +302,6 @@ export function NotificationsProvider({ children }) {
     [notifications],
   );
 
-  const getUnreadCount = useCallback(
-    (role) =>
-      notifications.filter(
-        (notification) =>
-          notification.recipientRole === role && !notification.isRead,
-      ).length,
-    [notifications],
-  );
-
   const value = useMemo(
     () => ({
       notifications,
@@ -309,7 +310,6 @@ export function NotificationsProvider({ children }) {
       getUserNotifications,
       markAsRead,
       markAllAsRead,
-      getUnreadCount,
       refresh,
     }),
     [
@@ -319,7 +319,6 @@ export function NotificationsProvider({ children }) {
       getUserNotifications,
       markAsRead,
       markAllAsRead,
-      getUnreadCount,
       refresh,
     ],
   );

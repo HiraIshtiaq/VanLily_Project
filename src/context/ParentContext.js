@@ -6,6 +6,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useToday } from "../hooks/useToday";
+import { childStatusForDay } from "../lib/journey";
 import { supabase } from "../lib/supabase";
 import { AuthContext } from "./AuthContext";
 
@@ -51,18 +53,6 @@ function mapChild(row) {
   };
 }
 
-function mapAbsenceRequest(row) {
-  return {
-    id: row.id,
-    childId: row.child_id,
-    childName: row.child_name || "",
-    date: row.absence_date,
-    reason: row.reason,
-    status: row.status,
-    createdAt: row.created_at,
-  };
-}
-
 function mapChangeRequest(row) {
   const driver = row.drivers || null;
 
@@ -93,47 +83,22 @@ function mapChangeRequest(row) {
   };
 }
 
-function childToRow(child) {
-  return {
-    id: child.id,
-    parent_id: child.parentId || child.parent_id || null,
-    driver_id: child.driverId || child.driver_id || null,
-    name: child.name,
-    class_name: child.className ?? child.class_name ?? "",
-    school: child.school ?? "",
-    school_id: child.schoolId ?? child.school_id ?? null,
-    status: child.status ?? "Assigned",
-    home_distance: child.homeDistance ?? child.home_distance ?? "",
-    home_minutes: child.homeMinutes ?? child.home_minutes ?? "",
-    school_distance: child.schoolDistance ?? child.school_distance ?? "",
-    school_minutes: child.schoolMinutes ?? child.school_minutes ?? "",
-    pickup_time: child.pickupTime ?? child.pickup_time ?? "",
-    arrival_time: child.arrivalTime ?? child.arrival_time ?? "",
-    last_updated: child.lastUpdated ?? child.last_updated ?? "",
-    home_address: child.homeAddress ?? child.home_address ?? "",
-    pickup_location: child.pickupLocation ?? child.pickup_location ?? "",
-    pickup_latitude: child.pickupLatitude ?? child.pickup_latitude ?? null,
-    pickup_longitude: child.pickupLongitude ?? child.pickup_longitude ?? null,
-    avatar_url: child.avatarPath ?? child.avatar_url ?? null,
-    instructions: child.instructions ?? "",
-    parent_name: child.parentName ?? child.parent_name ?? "",
-    parent_email: child.parentEmail ?? child.parent_email ?? "",
-    parent_phone: child.parentPhone ?? child.parent_phone ?? "",
-  };
-}
-
 export function ParentProvider({ children }) {
   const { user } = useContext(AuthContext);
 
-  const [childrenList, setChildrenList] = useState([]);
-  const [absenceRequests, setAbsenceRequests] = useState([]);
+  const today = useToday();
+
+  const [savedChildren, setChildrenList] = useState([]);
   const [driverChangeRequests, setDriverChangeRequests] = useState([]);
   const [journeysList, setJourneysList] = useState([]);
+
+  const [loadedFor, setLoadedFor] = useState(null);
+  const userId = user?.id;
+  const loaded = Boolean(userId) && loadedFor === userId;
 
   const refresh = useCallback(async () => {
     if (!user?.id) {
       setChildrenList([]);
-      setAbsenceRequests([]);
       setDriverChangeRequests([]);
       setJourneysList([]);
       return;
@@ -142,20 +107,13 @@ export function ParentProvider({ children }) {
     const isParent = user.role === "Parent";
     const isDriver = user.role === "Driver";
 
-    const [childrenRes, absencesRes, ownChangesRes] = await Promise.all([
+    const [childrenRes, ownChangesRes] = await Promise.all([
       isParent
         ? supabase
             .from("children")
             .select(CHILD_SELECT)
             .eq("parent_id", user.id)
             .order("created_at", { ascending: true })
-        : Promise.resolve({ data: [], error: null }),
-      isParent
-        ? supabase
-            .from("absence_requests")
-            .select("*")
-            .eq("parent_id", user.id)
-            .order("created_at", { ascending: false })
         : Promise.resolve({ data: [], error: null }),
       supabase
         .from("driver_change_requests")
@@ -166,7 +124,6 @@ export function ParentProvider({ children }) {
 
     let driverChangeRows = [...(ownChangesRes.data || [])];
 
-    // Drivers also see change requests addressed to their van.
     if (isDriver) {
       const { data: myDrivers } = await supabase
         .from("drivers")
@@ -186,11 +143,10 @@ export function ParentProvider({ children }) {
       }
     }
 
-    // Journey rows for this parent's children (RLS already restricts
-    // to own children; the embed filter keeps the query explicit).
     let journeyRows = [];
+    let journeysError = null;
     if (isParent && (childrenRes.data || []).length > 0) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("journeys")
         .select("*")
         .in(
@@ -200,22 +156,37 @@ export function ParentProvider({ children }) {
         .order("journey_date", { ascending: false });
 
       journeyRows = data || [];
+      journeysError = error;
     }
 
-    if (childrenRes.error) console.warn(childrenRes.error.message);
-    if (absencesRes.error) console.warn(absencesRes.error.message);
+    if (childrenRes.error) {
+      console.warn("Could not load children:", childrenRes.error.message);
+      return;
+    }
     if (ownChangesRes.error) console.warn(ownChangesRes.error.message);
 
     setChildrenList((childrenRes.data || []).map(mapChild));
-    setAbsenceRequests((absencesRes.data || []).map(mapAbsenceRequest));
     setDriverChangeRequests(driverChangeRows.map(mapChangeRequest));
-    setJourneysList(journeyRows);
+    if (journeysError) {
+      console.warn("Could not load journeys:", journeysError.message);
+    } else {
+      setJourneysList(journeyRows);
+    }
   }, [user]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
-  }, [refresh]);
+    refresh().finally(() => setLoadedFor(userId));
+  }, [refresh, userId, today]);
+
+  const childrenList = useMemo(
+    () =>
+      savedChildren.map((child) => ({
+        ...child,
+        status: childStatusForDay(child, journeysList, today),
+      })),
+    [savedChildren, journeysList, today],
+  );
 
   const getChildById = useCallback(
     (id) => childrenList.find((child) => String(child.id) === String(id)),
@@ -230,59 +201,6 @@ export function ParentProvider({ children }) {
     [journeysList],
   );
 
-  const updateChildStatus = useCallback(
-    async (id, status) => {
-      setChildrenList((previous) =>
-        previous.map((child) =>
-          String(child.id) === String(id) ? { ...child, status } : child,
-        ),
-      );
-
-      const { error } = await supabase
-        .from("children")
-        .update({ status })
-        .eq("id", id);
-
-      if (error) {
-        console.warn("Could not update child status:", error.message);
-        refresh();
-      }
-    },
-    [refresh],
-  );
-
-  // Save map-picked pickup coordinates for own child.
-  const updateChildPickupLocation = useCallback(
-    async (id, { latitude, longitude }) => {
-      const { error } = await supabase
-        .from("children")
-        .update({
-          pickup_latitude: latitude ?? null,
-          pickup_longitude: longitude ?? null,
-        })
-        .eq("id", id);
-
-      if (error) {
-        console.warn("Could not save pickup location:", error.message);
-        throw error;
-      }
-
-      setChildrenList((previous) =>
-        previous.map((child) =>
-          String(child.id) === String(id)
-            ? {
-                ...child,
-                pickupLatitude: latitude ?? null,
-                pickupLongitude: longitude ?? null,
-              }
-            : child,
-        ),
-      );
-    },
-    [],
-  );
-
-  // Save/replace the child's profile photo (private child-photos bucket).
   const updateChildAvatar = useCallback(async (id, avatarPath) => {
     const { error } = await supabase
       .from("children")
@@ -303,41 +221,8 @@ export function ParentProvider({ children }) {
     );
   }, []);
 
-  const addChild = useCallback(
-    async (child) => {
-      const row = childToRow(child);
-
-      const { data, error } = await supabase
-        .from("children")
-        .upsert(row, { onConflict: "id" })
-        .select(CHILD_SELECT)
-        .single();
-
-      if (error) {
-        console.warn("Could not save child:", error.message);
-        throw error;
-      }
-
-      const mapped = mapChild(data);
-
-      setChildrenList((previous) => {
-        const exists = previous.some(
-          (item) => String(item.id) === String(mapped.id),
-        );
-        return exists
-          ? previous.map((item) =>
-              String(item.id) === String(mapped.id) ? mapped : item,
-            )
-          : [...previous, mapped];
-      });
-
-      return mapped;
-    },
-    [],
-  );
-
   const addAbsenceRequest = useCallback(async (request) => {
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("absence_requests")
       .insert({
         parent_id: user?.id,
@@ -354,10 +239,6 @@ export function ParentProvider({ children }) {
       throw error;
     }
 
-    setAbsenceRequests((previous) => [
-      mapAbsenceRequest(data),
-      ...previous,
-    ]);
   }, [user?.id]);
 
   const addDriverChangeRequest = useCallback(async (request) => {
@@ -394,7 +275,6 @@ export function ParentProvider({ children }) {
       ...previous,
     ]);
 
-    // Let the requested driver know a change request is waiting.
     const newDriverUserId = data?.drivers?.user_id;
     if (newDriverUserId) {
       await supabase.from("notifications").insert({
@@ -429,18 +309,18 @@ export function ParentProvider({ children }) {
         ),
       );
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("driver_change_requests")
         .update({ status })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
-      if (error) {
-        console.warn("Could not update change request:", error.message);
+      if (error || !data?.length) {
+        console.warn("Could not update change request:", error?.message);
         refresh();
-        return;
+        throw new Error("Change request not updated");
       }
 
-      // Tell the parent when the new driver accepts or rejects.
       if (
         request?.parentId &&
         (status === "Accepted" || status === "Rejected")
@@ -463,37 +343,29 @@ export function ParentProvider({ children }) {
   const value = useMemo(
     () => ({
       childrenList,
-      absenceRequests,
       driverChangeRequests,
-      journeysList,
-      addChild,
       getChildById,
       getChildJourneys,
-      updateChildStatus,
-      updateChildPickupLocation,
       updateChildAvatar,
       addAbsenceRequest,
       addDriverChangeRequest,
       getDriverChangeRequests,
       updateDriverChangeRequest,
       refresh,
+      loaded,
     }),
     [
       childrenList,
-      absenceRequests,
       driverChangeRequests,
-      journeysList,
-      addChild,
       getChildById,
       getChildJourneys,
-      updateChildStatus,
-      updateChildPickupLocation,
       updateChildAvatar,
       addAbsenceRequest,
       addDriverChangeRequest,
       getDriverChangeRequests,
       updateDriverChangeRequest,
       refresh,
+      loaded,
     ],
   );
 

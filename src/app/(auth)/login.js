@@ -2,18 +2,12 @@ import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useContext, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Input from "../../components/Input";
-import { AuthContext } from "../../context/AuthContext";
+import KeyboardScrollView from "../../components/KeyboardScrollView";
 import { Colors, Radius, Shadows } from "../../constants/design";
+import { AuthContext } from "../../context/AuthContext";
 
 export default function SignIn() {
   const { signIn } = useContext(AuthContext);
@@ -30,19 +24,7 @@ export default function SignIn() {
   async function onSubmit(data) {
     try {
       setLoading(true);
-
-      const loggedInUser = await signIn(
-        data.email.trim().toLowerCase(),
-        data.password,
-      );
-
-      if (loggedInUser.role === "Parent") {
-        router.replace("/parent");
-      } else if (loggedInUser.role === "Driver") {
-        router.replace("/driver");
-      } else {
-        router.replace("/(auth)/role");
-      }
+      await signIn(data.email.trim().toLowerCase(), data.password);
     } catch (error) {
       Alert.alert("Login Failed", error.message);
     } finally {
@@ -51,14 +33,10 @@ export default function SignIn() {
   }
 
   return (
-    <ScrollView
+    <KeyboardScrollView
+      bottomInset
       style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + 28 },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 28 }]}
     >
       <View style={styles.brandRow}>
         <View style={styles.logo}>
@@ -152,11 +130,14 @@ export default function SignIn() {
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>Don’t have an account? </Text>
-        <Pressable onPress={() => router.push("/(auth)/signup")} hitSlop={6}>
+        <Pressable
+          onPress={() => router.navigate("/(auth)/signup")}
+          hitSlop={6}
+        >
           <Text style={styles.link}>Create Account</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 

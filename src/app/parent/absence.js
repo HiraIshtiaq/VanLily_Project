@@ -1,22 +1,22 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import KeyboardScrollView from "../../components/KeyboardScrollView";
 import Header from "../../components/Header";
 import { useNotifications } from "../../hooks/useNotifications";
 import { useParent } from "../../hooks/useParent";
+import { goBack } from "../../lib/goBack";
 import { Colors, Radius, Shadows } from "../../constants/design";
 
 export default function AbsenceScreen() {
-  const router = useRouter();
   const { childId } = useLocalSearchParams();
   const { childrenList, addAbsenceRequest } = useParent();
   const { addNotification } = useNotifications();
@@ -26,8 +26,10 @@ export default function AbsenceScreen() {
   );
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
 
   async function submitRequest() {
+    if (sending) return;
     if (!selectedChild || !date.trim() || !reason.trim()) {
       Alert.alert("Missing Information", "Please fill in all fields.");
       return;
@@ -42,6 +44,7 @@ export default function AbsenceScreen() {
       return;
     }
 
+    setSending(true);
     try {
       await addAbsenceRequest({
         childId: String(child.id),
@@ -51,11 +54,13 @@ export default function AbsenceScreen() {
       });
     } catch {
       Alert.alert("Error", "Unable to submit your absence request.");
+      setSending(false);
       return;
     }
 
+    let driverNotified = false;
     if (child.driverPhone) {
-      await addNotification({
+      driverNotified = await addNotification({
         title: "Absence Reported",
         message: `${child.name} will be absent on ${date.trim()}. Reason: ${reason.trim()}`,
         type: "absence",
@@ -65,28 +70,29 @@ export default function AbsenceScreen() {
       });
     }
 
+    setSending(false);
+
     Alert.alert(
       "Request Submitted",
-      child.driverPhone
+      driverNotified
         ? "Your absence request has been submitted and the assigned driver has been notified."
-        : "Your absence request has been submitted, but the assigned driver could not be identified.",
+        : "Your absence request has been submitted, but the assigned driver could not be notified.",
       [
         {
           text: "OK",
-          onPress: () => router.back(),
+          onPress: goBack,
         },
       ],
     );
   }
 
   return (
-    <ScrollView
+    <KeyboardScrollView
+      bottomInset
       style={styles.container}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
     >
-      <Header title="Report Absence" onBack={() => router.back()} />
+      <Header title="Report Absence" onBack={goBack} />
 
       <View style={styles.intro}>
         <View style={styles.iconCircle}>
@@ -119,7 +125,7 @@ export default function AbsenceScreen() {
               <View style={styles.childAvatar}>
                 <FontAwesome name="user-circle" size={20} color={Colors.primaryDark} />
               </View>
-              <View style={{ marginLeft: 12 }}>
+              <View style={styles.childText}>
                 <Text style={styles.childName}>{child.name}</Text>
                 <Text style={styles.school}>{child.school}</Text>
               </View>
@@ -162,17 +168,18 @@ export default function AbsenceScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.submitButton,
-            pressed && styles.pressed,
+            (pressed || sending) && styles.pressed,
           ]}
           onPress={submitRequest}
+          disabled={sending}
         >
           <FontAwesome name="send" size={15} color={Colors.surface} />
-          <Text style={styles.submitText}>Submit Request</Text>
+          <Text style={styles.submitText}>{sending ? "Sending…" : "Submit Request"}</Text>
         </Pressable>
       </View>
 
       <View style={styles.bottomSpace} />
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 
@@ -248,7 +255,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     backgroundColor: Colors.primaryTint,
   },
+  childText: {
+    flex: 1,
+    marginLeft: 12,
+  },
   childOptionInfo: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
   },

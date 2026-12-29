@@ -40,7 +40,6 @@ export function FeeProvider({ children }) {
       return;
     }
 
-    // RLS already limits rows to ones this user may see.
     const { data, error } = await supabase
       .from("fees")
       .select("*, drivers(phone)")
@@ -48,7 +47,6 @@ export function FeeProvider({ children }) {
 
     if (error) {
       console.warn("Could not load fees:", error.message);
-      setFees([]);
       return;
     }
 
@@ -96,7 +94,9 @@ export function FeeProvider({ children }) {
     const mapped = mapFee(data);
 
     setFees((previous) => {
-      const exists = previous.some((fee) => String(fee.id) === String(mapped.id));
+      const exists = previous.some(
+        (fee) => String(fee.id) === String(mapped.id),
+      );
       return exists
         ? previous.map((fee) =>
             String(fee.id) === String(mapped.id) ? mapped : fee,
@@ -107,57 +107,69 @@ export function FeeProvider({ children }) {
     return mapped;
   }, []);
 
-  const submitFee = useCallback(async (payment) => {
-    setFees((previous) =>
-      previous.map((fee) =>
-        String(fee.childId) === String(payment.childId) &&
-        fee.month === payment.month &&
-        (fee.status === "Unpaid" || fee.status === "Pending")
-          ? { ...fee, status: "Pending Confirmation" }
-          : fee,
-      ),
-    );
+  const submitFee = useCallback(
+    async (payment) => {
+      setFees((previous) =>
+        previous.map((fee) =>
+          String(fee.childId) === String(payment.childId) &&
+          fee.month === payment.month &&
+          (fee.status === "Unpaid" || fee.status === "Pending")
+            ? { ...fee, status: "Pending Confirmation" }
+            : fee,
+        ),
+      );
 
-    const { error } = await supabase
-      .from("fees")
-      .update({ status: "Pending Confirmation" })
-      .eq("child_id", payment.childId)
-      .eq("month", payment.month)
-      .in("status", ["Unpaid", "Pending"]);
+      const { data, error } = await supabase
+        .from("fees")
+        .update({ status: "Pending Confirmation" })
+        .eq("child_id", payment.childId)
+        .eq("month", payment.month)
+        .in("status", ["Unpaid", "Pending"])
+        .select("id");
 
-    if (error) {
-      console.warn("Could not submit fee:", error.message);
-      refresh();
-    }
-  }, [refresh]);
+      if (error || !data?.length) {
+        console.warn("Could not submit fee:", error?.message);
+        refresh();
+        return false;
+      }
+      return true;
+    },
+    [refresh],
+  );
 
-  const confirmFee = useCallback(async (feeId) => {
-    const paidDate = new Date().toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+  const confirmFee = useCallback(
+    async (feeId) => {
+      const paidDate = new Date().toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
 
-    setFees((previous) =>
-      previous.map((fee) =>
-        String(fee.id) === String(feeId) &&
-        fee.status === "Pending Confirmation"
-          ? { ...fee, status: "Paid", paidDate }
-          : fee,
-      ),
-    );
+      setFees((previous) =>
+        previous.map((fee) =>
+          String(fee.id) === String(feeId) &&
+          fee.status === "Pending Confirmation"
+            ? { ...fee, status: "Paid", paidDate }
+            : fee,
+        ),
+      );
 
-    const { error } = await supabase
-      .from("fees")
-      .update({ status: "Paid", paid_date: paidDate })
-      .eq("id", feeId)
-      .eq("status", "Pending Confirmation");
+      const { data, error } = await supabase
+        .from("fees")
+        .update({ status: "Paid", paid_date: paidDate })
+        .eq("id", feeId)
+        .eq("status", "Pending Confirmation")
+        .select("id");
 
-    if (error) {
-      console.warn("Could not confirm fee:", error.message);
-      refresh();
-    }
-  }, [refresh]);
+      if (error || !data?.length) {
+        console.warn("Could not confirm fee:", error?.message);
+        refresh();
+        return false;
+      }
+      return true;
+    },
+    [refresh],
+  );
 
   const getDriverFees = useCallback(
     (driverPhone) =>
@@ -178,14 +190,7 @@ export function FeeProvider({ children }) {
       getDriverFees,
       refresh,
     }),
-    [
-      fees,
-      createUnpaidFee,
-      submitFee,
-      confirmFee,
-      getDriverFees,
-      refresh,
-    ],
+    [fees, createUnpaidFee, submitFee, confirmFee, getDriverFees, refresh],
   );
 
   return <FeeContext.Provider value={value}>{children}</FeeContext.Provider>;

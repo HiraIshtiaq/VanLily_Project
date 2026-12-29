@@ -1,30 +1,49 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useContext } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useContext, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AuthContext } from "../../context/AuthContext";
 import { Colors, Radius, Shadows } from "../../constants/design";
+import { AuthContext } from "../../context/AuthContext";
 
 export default function Role() {
-  const { setRole } = useContext(AuthContext);
+  const { setRole, signOut } = useContext(AuthContext);
+  const [saving, setSaving] = useState(false);
   const insets = useSafeAreaInsets();
 
   const selectRole = async (selectedRole) => {
+    if (saving) return;
+    setSaving(true);
     try {
       await setRole(selectedRole);
-
-      const destination = selectedRole === "Parent" ? "/parent" : "/driver";
-
-      router.dismissAll();
-      router.replace(destination);
-    } catch (error) {
+    } catch {
       Alert.alert("Error", "Unable to select your role. Please try again.");
+      setSaving(false);
+    }
+  };
+
+  const useAnotherAccount = async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      Alert.alert("Error", error.message);
     }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 40 },
+      ]}
+    >
       <View style={styles.brandRow}>
         <View style={styles.logo}>
           <FontAwesome name="bus" size={16} color={Colors.surface} />
@@ -68,17 +87,37 @@ export default function Role() {
         </View>
         <FontAwesome name="angle-right" size={18} color={Colors.faint} />
       </Pressable>
-    </View>
+
+      <Pressable
+        style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}
+        onPress={useAnotherAccount}
+        hitSlop={8}
+      >
+        <Text style={styles.signOutText}>Use another account</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  container: {
+    flexGrow: 1,
     paddingHorizontal: 26,
     justifyContent: "center",
-    paddingBottom: 40,
+  },
+  signOut: {
+    alignSelf: "center",
+    marginTop: 14,
+    padding: 8,
+  },
+  signOutText: {
+    color: Colors.primaryDark,
+    fontSize: 13,
+    fontWeight: "700",
   },
   brandRow: {
     flexDirection: "row",

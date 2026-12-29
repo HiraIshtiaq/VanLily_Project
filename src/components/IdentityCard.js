@@ -9,21 +9,17 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Colors, Radius, Shadows } from "../constants/design";
 import { AuthContext } from "../context/AuthContext";
 import { isValidCnic, normalizeCnic } from "../lib/storage";
-import { Colors, Radius, Shadows } from "../constants/design";
 
 function formatCnicInput(value) {
   const digits = normalizeCnic(value).slice(0, 13);
-  // 35202-1234567-1
   if (digits.length <= 5) return digits;
   if (digits.length <= 12) return `${digits.slice(0, 5)}-${digits.slice(5)}`;
   return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
 }
 
-// CNIC number card. The assigned counterpart (driver <-> parent) can
-// see this number via the get_peer_cnic RPC; it stays private to
-// everyone else. CNIC images are no longer collected.
 export default function IdentityCard() {
   const { user, updateIdentity } = useContext(AuthContext);
 
@@ -31,7 +27,6 @@ export default function IdentityCard() {
   const [prefilledFor, setPrefilledFor] = useState(null);
   const [savingCnic, setSavingCnic] = useState(false);
 
-  // Prefill once the profile finishes loading (render-phase adjust).
   if (user?.cnicNumber && prefilledFor !== user.cnicNumber) {
     setPrefilledFor(user.cnicNumber);
     setCnicInput(formatCnicInput(user.cnicNumber));

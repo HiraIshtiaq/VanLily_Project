@@ -1,10 +1,15 @@
 import { Stack } from "expo-router";
+import { Colors } from "../../constants/design";
+
+export const unstable_settings = { anchor: "(tabs)" };
 
 export default function DriverLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="student/[id]" />
-    </Stack>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.background },
+      }}
+    />
   );
 }

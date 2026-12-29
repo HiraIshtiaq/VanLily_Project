@@ -1,5 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import {
   Alert,
   Pressable,
@@ -15,9 +16,14 @@ import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function ParentFees() {
   const { childrenList } = useParent();
-  const { fees, submitFee } = useFee();
+  const { fees, submitFee, refresh } = useFee();
   const insets = useSafeAreaInsets();
-  const [refresh, setRefresh] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
 
   const currentMonth = new Date().toLocaleDateString("en-US", {
     month: "long",
@@ -33,13 +39,19 @@ export default function ParentFees() {
     )
     .reduce((total, fee) => total + Number(fee.amount), 0);
 
-  function handleSubmit(child, fee) {
-    submitFee({
+  async function handleSubmit(child, fee) {
+    const saved = await submitFee({
       childId: child.id,
       month: fee.month,
     });
 
-    setRefresh((previous) => !previous);
+    if (!saved) {
+      Alert.alert(
+        "Not Submitted",
+        "Your payment could not be submitted. Check your connection and try again.",
+      );
+      return;
+    }
 
     Alert.alert(
       "Payment Submitted",

@@ -1,18 +1,12 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import { getSignedUrl } from "../lib/storage";
 import { Colors, Radius } from "../constants/design";
+import { getSignedUrl } from "../lib/storage";
 
 const BUCKET = "child-photos";
 
-// Child photo from the private `child-photos` bucket.
-// `path` is the storage path saved on children.avatar_url.
-// Falls back to the default child icon when no photo exists or the
-// signed URL cannot be created (e.g. unassigned driver).
 export default function ChildAvatar({ path, size = 46, iconSize = 20 }) {
-  // Stores { path, url } so a stale signed URL is never shown for a
-  // different photo path — no synchronous reset needed in the effect.
   const [signed, setSigned] = useState(null);
 
   useEffect(() => {

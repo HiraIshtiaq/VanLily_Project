@@ -1,4 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import {
   Alert,
   Pressable,
@@ -15,7 +17,13 @@ import { Colors, Radius, Shadows } from "../../../constants/design";
 export default function DriverFees() {
   const insets = useSafeAreaInsets();
   const { driver } = useDriver();
-  const { getDriverFees, confirmFee } = useFee();
+  const { getDriverFees, confirmFee, refresh } = useFee();
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
 
   const fees = driver ? getDriverFees(driver.phone) : [];
 
@@ -50,9 +58,14 @@ export default function DriverFees() {
         { text: "Cancel", style: "cancel" },
         {
           text: "Confirm",
-          onPress: () => {
-            confirmFee(fee.id);
-            Alert.alert("Payment Confirmed", "The fee status is now Paid.");
+          onPress: async () => {
+            const saved = await confirmFee(fee.id);
+            Alert.alert(
+              saved ? "Payment Confirmed" : "Not Confirmed",
+              saved
+                ? "The fee status is now Paid."
+                : "The payment could not be confirmed. Check your connection and try again.",
+            );
           },
         },
       ],
@@ -290,6 +303,8 @@ const styles = StyleSheet.create({
     ...Shadows.card,
   },
   studentHeader: {
+    flexWrap: "wrap",
+    rowGap: 8,
     flexDirection: "row",
     alignItems: "center",
   },
@@ -302,6 +317,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   studentInfo: {
+    minWidth: 130,
     flex: 1,
     marginLeft: 11,
   },

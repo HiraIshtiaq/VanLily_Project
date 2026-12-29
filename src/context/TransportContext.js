@@ -87,7 +87,6 @@ export function TransportProvider({ children }) {
 
     if (error) {
       console.warn("Could not load transport requests:", error.message);
-      setJoinRequests([]);
       return;
     }
 
@@ -133,8 +132,6 @@ export function TransportProvider({ children }) {
 
     setJoinRequests((previous) => [mapRequest(data), ...previous]);
 
-    // Let the driver know a new request is waiting (in-app + push via
-    // the notifications trigger).
     const driverUserId = data?.drivers?.user_id;
     if (driverUserId) {
       await supabase.from("notifications").insert({
@@ -161,18 +158,18 @@ export function TransportProvider({ children }) {
         ),
       );
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("transport_requests")
         .update({ status })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
-      if (error) {
-        console.warn("Could not update transport request:", error.message);
-        return;
+      if (error || !data?.length) {
+        console.warn("Could not update transport request:", error?.message);
+        refresh();
+        throw new Error("Request not updated");
       }
 
-      // Tell the parent when the driver accepts or rejects (in-app +
-      // push via the notifications trigger).
       if (
         request?.parentId &&
         (status === "Accepted" || status === "Rejected")
@@ -189,7 +186,7 @@ export function TransportProvider({ children }) {
         });
       }
     },
-    [joinRequests],
+    [joinRequests, refresh],
   );
 
   const getDriverRequests = useCallback(
@@ -200,13 +197,10 @@ export function TransportProvider({ children }) {
     [joinRequests],
   );
 
-  // Requests are already scoped by RLS + the role-based fetch above,
-  // so the parent's email argument is no longer needed.
   const getParentRequests = useCallback(() => joinRequests, [joinRequests]);
 
   const value = useMemo(
     () => ({
-      joinRequests,
       addJoinRequest,
       updateJoinRequest,
       getDriverRequests,
@@ -214,7 +208,6 @@ export function TransportProvider({ children }) {
       refresh,
     }),
     [
-      joinRequests,
       addJoinRequest,
       updateJoinRequest,
       getDriverRequests,

@@ -1,12 +1,9 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { supabase } from "../lib/supabase";
 import { Colors, Radius, Shadows } from "../constants/design";
+import { supabase } from "../lib/supabase";
 
-// Shows the CNIC NUMBER of the other party in a transport assignment
-// (driver sees parent, parent sees driver). Access is enforced
-// server-side by the get_peer_cnic RPC — unrelated users get nothing.
 export default function PeerIdentityCard({ targetUserId, title, subtitle }) {
   const [cnicNumber, setCnicNumber] = useState(null);
 

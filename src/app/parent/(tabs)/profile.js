@@ -1,14 +1,13 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useContext, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import KeyboardScrollView from "../../../components/KeyboardScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthContext } from "../../../context/AuthContext";
 import IdentityCard from "../../../components/IdentityCard";
@@ -23,19 +22,17 @@ export default function Profile() {
     try {
       setLoading(true);
       await signOut();
-      router.replace("/(auth)");
     } catch (error) {
-      Alert.alert("Error", "Unable to logout. Please try again.");
+      Alert.alert("Error", error.message);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <ScrollView
+    <KeyboardScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
-      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >
       <Text style={styles.heading}>My Profile</Text>
 
@@ -94,7 +91,7 @@ export default function Profile() {
       </Pressable>
 
       <View style={styles.bottomSpace} />
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 
@@ -134,6 +131,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   name: {
+    textAlign: "center",
     fontSize: 21,
     fontWeight: "800",
     color: Colors.ink,
@@ -162,6 +160,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   infoCard: {
+    marginBottom: 20,
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     paddingHorizontal: 18,

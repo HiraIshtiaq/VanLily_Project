@@ -1,31 +1,34 @@
 import { FontAwesome } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useContext, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import KeyboardScrollView from "../../../components/KeyboardScrollView";
 import Header from "../../../components/Header";
+import MissingScreen from "../../../components/MissingScreen";
 import { AuthContext } from "../../../context/AuthContext";
 import { fetchDriversWithSchools } from "../../../lib/driverSchools";
 import { useParent } from "../../../hooks/useParent";
+import { goBack } from "../../../lib/goBack";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function ChangeDriver() {
   const { id } = useLocalSearchParams();
-  const router = useRouter();
   const { user } = useContext(AuthContext);
 
-  const { getChildById, addDriverChangeRequest } = useParent();
+  const { getChildById, loaded, addDriverChangeRequest } = useParent();
 
   const child = getChildById(id);
+  const [sending, setSending] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState(null);
-  const [drivers, setDrivers] = useState([]);
+  const [drivers, setDrivers] = useState(undefined);
 
   useEffect(() => {
     fetchDriversWithSchools().then(setDrivers);
@@ -33,13 +36,15 @@ export default function ChangeDriver() {
 
   if (!child) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.centerText}>Child not found.</Text>
-      </View>
+      <MissingScreen
+        title="Change Driver"
+        loading={!loaded}
+        message="Child not found."
+      />
     );
   }
 
-  const matchingDrivers = drivers.filter((driver) => {
+  const matchingDrivers = (drivers || []).filter((driver) => {
     const servesSchool = (driver.schools || []).some(
       (school) => school.name === child.school,
     );
@@ -51,10 +56,13 @@ export default function ChangeDriver() {
   });
 
   function callDriver(phone) {
-    Linking.openURL(`tel:${phone}`);
+    Linking.openURL(`tel:${phone}`).catch(() =>
+      Alert.alert("Error", "Could not open the phone dialer."),
+    );
   }
 
   async function submitRequest() {
+    if (sending) return;
     if (!selectedDriver) {
       Alert.alert("Select Driver", "Please select a driver first.");
       return;
@@ -64,6 +72,7 @@ export default function ChangeDriver() {
       (school) => school.name === child.school,
     );
 
+    setSending(true);
     try {
       await addDriverChangeRequest({
       childId: child.id,
@@ -96,6 +105,8 @@ export default function ChangeDriver() {
     } catch {
       Alert.alert("Error", "Unable to submit your request. Please try again.");
       return;
+    } finally {
+      setSending(false);
     }
 
     Alert.alert(
@@ -104,7 +115,7 @@ export default function ChangeDriver() {
       [
         {
           text: "OK",
-          onPress: () => router.back(),
+          onPress: goBack,
         },
       ],
     );
@@ -115,13 +126,13 @@ export default function ChangeDriver() {
   return (
     <View style={styles.container}>
       <View style={styles.headerWrap}>
-        <Header title="Change Driver" onBack={() => router.back()} />
+        <Header title="Change Driver" onBack={goBack} />
       </View>
 
-      <ScrollView
+      <KeyboardScrollView
+        bottomInset
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
       >
         <View style={styles.childBox}>
           <Text style={styles.sectionLabel}>CHILD DETAILS</Text>
@@ -133,13 +144,17 @@ export default function ChangeDriver() {
         <Text style={styles.heading}>Available Drivers</Text>
         <Text style={styles.subtitle}>Drivers serving {child.school}</Text>
 
-        {matchingDrivers.length === 0 ? (
+        {drivers === undefined ? (
+          <ActivityIndicator color={Colors.primaryDark} />
+        ) : matchingDrivers.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIcon}>
               <FontAwesome name="car" size={24} color={Colors.muted} />
             </View>
             <Text style={styles.emptyText}>
-              No available drivers found for this school.
+              {drivers
+                ? "No available drivers found for this school."
+                : "Could not load the drivers. Check your connection and open this screen again."}
             </Text>
           </View>
         ) : (
@@ -196,20 +211,20 @@ export default function ChangeDriver() {
                 <View style={styles.detailRow}>
                   <FontAwesome name="clock-o" size={14} color={Colors.muted} />
                   <Text style={styles.info}>
-                    Pickup: {schoolRoute.pickupTime} | Drop:{" "}
-                    {schoolRoute.dropTime}
+                    Pickup: {schoolRoute.pickupTime || "Not provided"} | Drop:{" "}
+                    {schoolRoute.dropTime || "Not provided"}
                   </Text>
                 </View>
 
                 <View style={styles.routeBox}>
                   <Text style={styles.routeTitle}>Pickup Areas</Text>
                   <Text style={styles.routeText}>
-                    {schoolRoute.pickupAreas.join(", ")}
+                    {schoolRoute.pickupAreas.join(", ") || "Not provided"}
                   </Text>
 
                   <Text style={styles.routeTitle}>Drop-off Areas</Text>
                   <Text style={styles.routeText}>
-                    {schoolRoute.dropAreas.join(", ")}
+                    {schoolRoute.dropAreas.join(", ") || "Not provided"}
                   </Text>
                 </View>
 
@@ -232,7 +247,7 @@ export default function ChangeDriver() {
           <Pressable
             style={({ pressed }) => [
               styles.submitButton,
-              !selectedDriver && styles.disabledButton,
+              (!selectedDriver || sending) && styles.disabledButton,
               pressed && styles.pressed,
             ]}
             onPress={submitRequest}
@@ -242,7 +257,7 @@ export default function ChangeDriver() {
         )}
 
         <View style={styles.bottomSpace} />
-      </ScrollView>
+      </KeyboardScrollView>
     </View>
   );
 }
@@ -425,17 +440,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     lineHeight: 20,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.background,
-  },
-  centerText: {
-    color: Colors.ink,
-    fontSize: 16,
-    fontWeight: "600",
   },
   bottomSpace: {
     height: 20,

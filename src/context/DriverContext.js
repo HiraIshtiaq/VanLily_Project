@@ -6,8 +6,13 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useToday } from "../hooks/useToday";
+import {
+  DRIVER_WITH_SCHOOLS_SELECT,
+  mapDriverSchools,
+} from "../lib/driverSchools";
+import { CHILD_STATUS_BY_STAGE, childStatusForDay } from "../lib/journey";
 import { supabase } from "../lib/supabase";
-import { DRIVER_WITH_SCHOOLS_SELECT, mapDriverSchools } from "../lib/driverSchools";
 import { AuthContext } from "./AuthContext";
 
 export const DriverContext = createContext();
@@ -88,7 +93,8 @@ function studentToRow(student) {
     home_address: student.homeAddress ?? student.home_address ?? "",
     pickup_location: student.pickupLocation ?? student.pickup_location ?? "",
     pickup_latitude: student.pickupLatitude ?? student.pickup_latitude ?? null,
-    pickup_longitude: student.pickupLongitude ?? student.pickup_longitude ?? null,
+    pickup_longitude:
+      student.pickupLongitude ?? student.pickup_longitude ?? null,
     avatar_url: student.avatarPath ?? student.avatar_url ?? null,
     instructions: student.instructions ?? "",
     parent_name: student.parentName ?? student.parent_name ?? "",
@@ -105,8 +111,14 @@ export function DriverProvider({ children }) {
   const { user } = useContext(AuthContext);
 
   const [driver, setDriver] = useState(null);
-  const [students, setStudents] = useState([]);
+  const today = useToday();
+
+  const [savedStudents, setStudents] = useState([]);
   const [journeys, setJourneys] = useState([]);
+
+  const [loadedFor, setLoadedFor] = useState(null);
+  const userId = user?.id;
+  const loaded = Boolean(userId) && loadedFor === userId;
 
   const refresh = useCallback(async () => {
     if (!user?.id || user.role !== "Driver") {
@@ -116,13 +128,16 @@ export function DriverProvider({ children }) {
       return;
     }
 
-    // Find the driver record linked to this account. Fall back to a
-    // phone-number match for driver rows created before linking existed.
-    let { data: driverRow } = await supabase
+    let { data: driverRow, error: driverError } = await supabase
       .from("drivers")
       .select(DRIVER_SELECT)
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (driverError) {
+      console.warn("Could not load driver:", driverError.message);
+      return;
+    }
 
     if (!driverRow && user.phone) {
       const { data: byPhone } = await supabase
@@ -133,7 +148,6 @@ export function DriverProvider({ children }) {
 
       driverRow = byPhone;
 
-      // Link the record to this account so future lookups are exact.
       if (driverRow && !driverRow.user_id) {
         await supabase
           .from("drivers")
@@ -143,7 +157,6 @@ export function DriverProvider({ children }) {
       }
     }
 
-    // First login as a driver: create a driver record for this account.
     if (!driverRow) {
       const { data: created, error } = await supabase
         .from("drivers")
@@ -179,8 +192,6 @@ export function DriverProvider({ children }) {
 
     if (error) {
       console.warn("Could not load students:", error.message);
-      setStudents([]);
-      setJourneys([]);
       return;
     }
 
@@ -201,7 +212,6 @@ export function DriverProvider({ children }) {
 
     if (journeyError) {
       console.warn("Could not load journeys:", journeyError.message);
-      setJourneys([]);
       return;
     }
 
@@ -209,25 +219,31 @@ export function DriverProvider({ children }) {
   }, [user]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
-  }, [refresh]);
+    refresh().finally(() => setLoadedFor(userId));
+  }, [refresh, userId, today]);
 
-  const getDriverStudents = useCallback(
-    (driverId) =>
-      students.filter(
-        (student) => String(student.driverId) === String(driverId),
-      ),
-    [students],
+  const students = useMemo(
+    () =>
+      savedStudents.map((student) => ({
+        ...student,
+        status: childStatusForDay(student, journeys, today),
+      })),
+    [savedStudents, journeys, today],
   );
 
   const addStudent = useCallback(async (student) => {
     const row = studentToRow(student);
 
-    // New-child requests use temporary ids like "NEW-1" — let the
-    // database generate a real uuid for those.
     if (!isUuid(row.id)) {
       delete row.id;
+    }
+
+    for (const column of [
+      "pickup_latitude",
+      "pickup_longitude",
+      "avatar_url",
+    ]) {
+      if (row[column] == null) delete row[column];
     }
 
     const { data, error } = await supabase
@@ -257,24 +273,6 @@ export function DriverProvider({ children }) {
     return mapped;
   }, []);
 
-  const removeStudent = useCallback(async (studentId) => {
-    setStudents((previous) =>
-      previous.filter((student) => String(student.id) !== String(studentId)),
-    );
-
-    const { error } = await supabase
-      .from("children")
-      .delete()
-      .eq("id", studentId);
-
-    if (error) {
-      console.warn("Could not remove student:", error.message);
-    }
-  }, []);
-
-  // Parents affected by a school change: parents of children assigned
-  // to this driver at that school, plus parents with a pending request
-  // to this driver for that school.
   const getAffectedParentIds = useCallback(
     async (school) => {
       if (!driver?.id || !school?.schoolId) return [];
@@ -302,30 +300,31 @@ export function DriverProvider({ children }) {
     [driver],
   );
 
-  const notifyParents = useCallback(
-    async (parentIds, { title, message }) => {
-      for (const parentId of parentIds) {
-        const { error } = await supabase.from("notifications").insert({
-          recipient_id: parentId,
-          recipient_role: "parent",
-          title,
-          message,
-          type: "school",
-          related_id: "",
-          is_read: false,
-        });
-        if (error) {
-          console.warn("Could not notify parent:", error.message);
-        }
+  const notifyParents = useCallback(async (parentIds, { title, message }) => {
+    for (const parentId of parentIds) {
+      const { error } = await supabase.from("notifications").insert({
+        recipient_id: parentId,
+        recipient_role: "parent",
+        title,
+        message,
+        type: "school",
+        related_id: "",
+        is_read: false,
+      });
+      if (error) {
+        console.warn("Could not notify parent:", error.message);
       }
-    },
-    [],
-  );
+    }
+  }, []);
 
-  // Keep denormalized school names in sync when a school is renamed.
   const syncSchoolName = useCallback(
     async (school, newName) => {
-      if (!driver?.id || !school?.schoolId || !newName || newName === school.name) {
+      if (
+        !driver?.id ||
+        !school?.schoolId ||
+        !newName ||
+        newName === school.name
+      ) {
         return;
       }
 
@@ -355,10 +354,6 @@ export function DriverProvider({ children }) {
     [driver],
   );
 
-  // ---- School management -------------------------------------
-  // Schools live in two tables: `schools` (shared name catalog) and
-  // `driver_schools` (this driver's links + route details).
-
   const addSchool = useCallback(
     async ({
       name,
@@ -371,7 +366,6 @@ export function DriverProvider({ children }) {
     }) => {
       if (!driver?.id || !name?.trim()) return null;
 
-      // Find or create the catalog school by name.
       let schoolId;
       const { data: existing } = await supabase
         .from("schools")
@@ -409,7 +403,6 @@ export function DriverProvider({ children }) {
         throw error;
       }
 
-      // Optional map coordinates live on the shared school record.
       if (latitude != null || longitude != null) {
         await supabase
           .from("schools")
@@ -422,8 +415,6 @@ export function DriverProvider({ children }) {
 
       await refresh();
 
-      // Let parents who already requested this driver know the school
-      // is now served.
       const school = {
         schoolId,
         name: name.trim(),
@@ -444,18 +435,20 @@ export function DriverProvider({ children }) {
   );
 
   const updateSchool = useCallback(
-    async (school, {
-      name,
-      pickupTime,
-      dropTime,
-      pickupAreas,
-      dropAreas,
-      latitude,
-      longitude,
-    }) => {
+    async (
+      school,
+      {
+        name,
+        pickupTime,
+        dropTime,
+        pickupAreas,
+        dropAreas,
+        latitude,
+        longitude,
+      },
+    ) => {
       if (!driver?.id || !school?.schoolId) return;
 
-      // Rename the catalog entry when the name changed.
       const newName = name?.trim();
       if (newName && newName !== school.name) {
         const { error: renameError } = await supabase
@@ -471,7 +464,6 @@ export function DriverProvider({ children }) {
         await syncSchoolName(school, newName);
       }
 
-      // Optional coordinates live on the shared school record.
       if (latitude !== undefined || longitude !== undefined) {
         const coordUpdate = {};
         if (latitude !== undefined) coordUpdate.latitude = latitude;
@@ -483,7 +475,10 @@ export function DriverProvider({ children }) {
           .eq("id", school.schoolId);
 
         if (coordError) {
-          console.warn("Could not update school coordinates:", coordError.message);
+          console.warn(
+            "Could not update school coordinates:",
+            coordError.message,
+          );
         }
       }
 
@@ -532,8 +527,6 @@ export function DriverProvider({ children }) {
 
       await refresh();
 
-      // Warn affected parents; existing children/requests are kept,
-      // but new requests to this driver+school are now blocked.
       const parentIds = await getAffectedParentIds(school);
       await notifyParents(parentIds, {
         title: "School Service Ended",
@@ -543,37 +536,9 @@ export function DriverProvider({ children }) {
     [driver, refresh, getAffectedParentIds, notifyParents],
   );
 
-  // Save optional pickup coordinates for a student (used by the
-  // parent tracking map; only set when the driver enters them).
-  const updatePickupCoordinates = useCallback(
-    async (childId, { latitude, longitude }) => {
-      const { error } = await supabase
-        .from("children")
-        .update({
-          pickup_latitude: latitude ?? null,
-          pickup_longitude: longitude ?? null,
-        })
-        .eq("id", childId);
-
-      if (error) {
-        console.warn("Could not save pickup coordinates:", error.message);
-        throw error;
-      }
-
-      setStudents((previous) =>
-        previous.map((student) =>
-          String(student.id) === String(childId)
-            ? { ...student, pickupLatitude: latitude, pickupLongitude: longitude }
-            : student,
-        ),
-      );
-    },
-    [],
-  );
-
   const updateDriverDetails = useCallback(
     async ({ van, capacity, avatarUrl }) => {
-      if (!driver?.id) return;
+      if (!driver?.id) throw new Error("Driver record not loaded");
 
       const updates = {};
       if (van !== undefined) updates.van = van;
@@ -595,10 +560,6 @@ export function DriverProvider({ children }) {
     [driver, refresh],
   );
 
-  // ---- Journeys -------------------------------------------------
-  // One row per child+direction+date. 'scheduled' rows can exist for
-  // future dates; the unique constraint prevents duplicates.
-
   const getChildJourneys = useCallback(
     (childId) =>
       journeys.filter(
@@ -607,9 +568,9 @@ export function DriverProvider({ children }) {
     [journeys],
   );
 
-  const upsertJourneyRow = useCallback(
+  const ensureJourneyRow = useCallback(
     async ({ childId, direction, journeyDate }) => {
-      const { data, error } = await supabase
+      const { data: created, error: createError } = await supabase
         .from("journeys")
         .upsert(
           {
@@ -619,10 +580,24 @@ export function DriverProvider({ children }) {
             journey_date: journeyDate,
             stage: "scheduled",
           },
-          { onConflict: "child_id,direction,journey_date" },
+          {
+            onConflict: "child_id,direction,journey_date",
+            ignoreDuplicates: true,
+          },
         )
-        .select()
-        .single();
+        .select();
+
+      let data = created?.[0];
+      let error = createError;
+      if (!error && !data) {
+        ({ data, error } = await supabase
+          .from("journeys")
+          .select("*")
+          .eq("child_id", childId)
+          .eq("direction", direction)
+          .eq("journey_date", journeyDate)
+          .single());
+      }
 
       if (error) {
         console.warn("Could not save journey:", error.message);
@@ -641,8 +616,6 @@ export function DriverProvider({ children }) {
     [driver],
   );
 
-  // Advance a journey to the next stage. Also mirrors a short status
-  // onto children.status so existing badges stay meaningful.
   const advanceJourney = useCallback(
     async (journey, nextStage) => {
       if (!journey || !nextStage) return;
@@ -662,26 +635,22 @@ export function DriverProvider({ children }) {
         .from("journeys")
         .update(updates)
         .eq("id", journey.id)
-        .select()
-        .single();
 
-      if (error) {
-        console.warn("Could not update journey:", error.message);
-        throw error;
+        .eq("stage", journey.stage)
+        .select()
+        .maybeSingle();
+
+      if (error || !data) {
+        console.warn("Could not update journey:", error?.message);
+        refresh();
+        throw error || new Error("Journey changed meanwhile");
       }
 
       setJourneys((previous) =>
         previous.map((item) => (item.id === data.id ? data : item)),
       );
 
-      const statusLabel = {
-        en_route_pickup: "Driver on the way",
-        picked_up: "Picked Up",
-        en_route_school: "On the way to school",
-        en_route_home: "On the way home",
-        arrived_school: "Arrived at school",
-        arrived_home: "Arrived home",
-      }[nextStage];
+      const statusLabel = CHILD_STATUS_BY_STAGE[nextStage];
 
       if (statusLabel) {
         await supabase
@@ -701,8 +670,6 @@ export function DriverProvider({ children }) {
         );
       }
 
-      // Push + in-app update to the child's parent for each stage
-      // transition (picked up, reached school, return journey, home…).
       const stageMessage = {
         en_route_pickup: "is on the way to pick up",
         picked_up: "has been picked up",
@@ -724,7 +691,10 @@ export function DriverProvider({ children }) {
             recipient_id: childRow.parent_id,
             recipient_role: "parent",
             title: "Journey Update",
-            message: `${childRow.name || "Your child"} ${stageMessage}.`,
+            message:
+              nextStage === "en_route_pickup"
+                ? `The van is on the way to pick up ${childRow.name || "your child"}.`
+                : `${childRow.name || "Your child"} ${stageMessage}.`,
             type: "journey",
             related_id: String(journey.child_id),
             is_read: false,
@@ -734,60 +704,61 @@ export function DriverProvider({ children }) {
 
       return data;
     },
-    [],
+    [refresh],
   );
 
-  const addDriverAbsence = useCallback(async (absence) => {
-    if (!driver?.id) return;
+  const addDriverAbsence = useCallback(
+    async (absence) => {
+      if (!driver?.id) return false;
 
-    const { error } = await supabase.from("driver_absences").insert({
-      driver_id: driver.id,
-      absence_date: absence.date || absence.absence_date || "",
-      service: absence.service || "Both",
-      message: absence.message || "",
-    });
+      const { error } = await supabase.from("driver_absences").insert({
+        driver_id: driver.id,
+        absence_date: absence.date || absence.absence_date || "",
+        service: absence.service || "Both",
+        message: absence.message || "",
+      });
 
-    if (error) {
-      console.warn("Could not save driver absence:", error.message);
-    }
-  }, [driver]);
+      if (error) {
+        console.warn("Could not save driver absence:", error.message);
+        return false;
+      }
+      return true;
+    },
+    [driver],
+  );
 
   const value = useMemo(
     () => ({
       driver,
       students,
       addStudent,
-      removeStudent,
-      getDriverStudents,
       addDriverAbsence,
       addSchool,
       updateSchool,
       removeSchool,
       updateDriverDetails,
-      updatePickupCoordinates,
       journeys,
       getChildJourneys,
-      upsertJourneyRow,
+      ensureJourneyRow,
       advanceJourney,
       refresh,
+      loaded,
     }),
     [
       driver,
       students,
       addStudent,
-      removeStudent,
-      getDriverStudents,
       addDriverAbsence,
       addSchool,
       updateSchool,
       removeSchool,
       updateDriverDetails,
-      updatePickupCoordinates,
       journeys,
       getChildJourneys,
-      upsertJourneyRow,
+      ensureJourneyRow,
       advanceJourney,
       refresh,
+      loaded,
     ],
   );
 

@@ -1,3 +1,4 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as Location from "expo-location";
 import {
   createContext,
@@ -5,182 +6,171 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { AppState } from "react-native";
-import { supabase } from "../lib/supabase";
+import { journeyDestination } from "../lib/arrivalAlerts";
+import { getPositionWithTimeout } from "../lib/currentPosition";
+import {
+  CHECK_INTERVAL_MS,
+  beginTrip,
+  endTrip,
+  handlePosition,
+  onTripEnd,
+  refreshTripStops,
+  resumeTrip,
+  tidyTrip,
+} from "../lib/tripTracker";
+import { useToday } from "../hooks/useToday";
 import { AuthContext } from "./AuthContext";
 import { DriverContext } from "./DriverContext";
 
 export const LocationContext = createContext(null);
 
-const WATCH_OPTIONS = {
-  accuracy: Location.Accuracy.Balanced,
-  timeInterval: 300000, // report at most every 5 minutes
-  distanceInterval: 100, // or every 100 meters
-};
+const KEEP_AWAKE_TAG = "vanlily-trip";
 
-/**
- * Foreground-only trip location sharing for drivers.
- * One row per driver in driver_locations = latest position only.
- * The row is deleted when the trip ends, so parents never see
- * stale "active" locations.
- */
+function trackWhileOpen() {
+  let timer = null;
+
+  const run = () =>
+    getPositionWithTimeout()
+      .then((position) => handlePosition(position.coords))
+      .catch((error) => console.warn("Location check failed:", error?.message));
+
+  const start = () => {
+    clearInterval(timer);
+    run();
+    timer = setInterval(run, CHECK_INTERVAL_MS);
+  };
+
+  start();
+  activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") start();
+    else if (state === "background") clearInterval(timer);
+  });
+
+  return () => {
+    clearInterval(timer);
+    appState.remove();
+    Promise.resolve(deactivateKeepAwake(KEEP_AWAKE_TAG)).catch(() => {});
+  };
+}
+
 export function LocationProvider({ children }) {
-  const { user } = useContext(AuthContext);
-  const { driver } = useContext(DriverContext) || {};
+  const { user, checking } = useContext(AuthContext);
+  const { driver, journeys } = useContext(DriverContext) || {};
+  const driverId = driver?.id || null;
 
-  const [sharing, setSharing] = useState(false);
+  const [trip, setTrip] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
-  const subscriptionRef = useRef(null);
+  const sharing = trip !== null;
+  const foregroundOnly = trip?.background === false;
 
-  const stopWatching = useCallback(() => {
-    if (subscriptionRef.current) {
-      subscriptionRef.current.remove();
-      subscriptionRef.current = null;
-    }
-  }, []);
+  useEffect(() => onTripEnd(() => setTrip(null)), []);
 
-  const pushLocation = useCallback(
-    async (coords) => {
-      if (!driver?.id) return;
+  useEffect(() => {
+    if (!driverId) return;
+    let active = true;
+    resumeTrip(driverId).then((resumed) => {
+      if (active && resumed) setTrip(resumed);
+      return tidyTrip(driverId);
+    });
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") tidyTrip(driverId);
+    });
+    return () => {
+      active = false;
+      appState.remove();
+    };
+  }, [driverId]);
 
-      const { error } = await supabase.from("driver_locations").upsert(
-        {
-          driver_id: driver.id,
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "driver_id" },
-      );
+  useEffect(() => {
+    if (foregroundOnly) return trackWhileOpen();
+  }, [foregroundOnly]);
 
-      if (error) {
-        console.warn("Could not save location:", error.message);
-      }
-    },
-    [driver],
-  );
+  useEffect(() => {
+    refreshTripStops();
+  }, [journeys]);
 
-  const endTrip = useCallback(async () => {
-    stopWatching();
-    setSharing(false);
-    setStatusMessage("");
-
-    if (driver?.id) {
-      const { error } = await supabase
-        .from("driver_locations")
-        .delete()
-        .eq("driver_id", driver.id);
-
-      if (error) {
-        console.warn("Could not clear location:", error.message);
-      }
-    }
-  }, [driver, stopWatching]);
+  useEffect(() => {
+    if (checking) return;
+    if (!user || (user.role && user.role !== "Driver")) endTrip();
+  }, [user, checking]);
 
   const startTrip = useCallback(async () => {
-    if (!driver?.id) {
-      setStatusMessage("Driver profile is not ready yet.");
-      return false;
-    }
+    const fail = (message) => {
+      setStatusMessage(message);
+      return message;
+    };
+
+    if (!driverId) return fail("Driver profile is not ready yet.");
 
     setStatusMessage("Requesting location permission…");
 
-    const { status } = await Location.requestForegroundPermissionsAsync();
-
-    if (status !== "granted") {
-      setStatusMessage(
-        "Location permission denied. Enable it in system settings to share your trip.",
-      );
-      return false;
-    }
-
-    const servicesEnabled = await Location.hasServicesEnabledAsync();
-    if (!servicesEnabled) {
-      setStatusMessage("Location services are turned off on this device.");
-      return false;
-    }
-
     try {
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      await pushLocation(position.coords);
+      const permission = await Location.requestForegroundPermissionsAsync();
+
+      if (permission.status !== "granted") {
+        return fail(
+          "Location permission denied. Enable it in system settings to share your trip.",
+        );
+      }
+
+      if (permission.android?.accuracy === "coarse") {
+        return fail(
+          "Arrival alerts need your precise location. Turn on “Use precise location” for VanLily in system settings.",
+        );
+      }
+
+      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!servicesEnabled) {
+        return fail("Location services are turned off on this device.");
+      }
+
+      setTrip(await beginTrip(driverId));
+      setStatusMessage("");
+      getPositionWithTimeout()
+        .then((position) => handlePosition(position.coords))
+        .catch(() => {});
+      return null;
     } catch {
-      setStatusMessage("Could not get your current location. Try again.");
-      return false;
+      return fail("Could not start location sharing. Try again.");
     }
+  }, [driverId]);
 
-    stopWatching();
-    subscriptionRef.current = await Location.watchPositionAsync(
-      WATCH_OPTIONS,
-      (pos) => pushLocation(pos.coords),
-      (error) => {
-        console.warn("Location watch error:", error?.message);
-      },
-    );
+  const stopTrip = useCallback(async () => {
+    setStatusMessage("");
+    await endTrip();
+  }, []);
 
-    setSharing(true);
-    setStatusMessage("Sharing your live location with parents.");
-    return true;
-  }, [driver, pushLocation, stopWatching]);
+  const today = useToday();
+  const hasActiveJourney = (journeys || []).some(
+    (journey) =>
+      journey.journey_date === today && journeyDestination(journey) !== null,
+  );
 
-  // Stop sharing if the driver logs out — GPS updates stop AND the
-  // stored location row is removed so parents never see a stale pin.
-  useEffect(() => {
-    if (user && user.role === "Driver") return;
-
-    let active = true;
-    (async () => {
-      await Promise.resolve();
-      if (!active) return;
-      stopWatching();
-      setSharing(false);
-
-      if (driver?.id) {
-        const { error } = await supabase
-          .from("driver_locations")
-          .delete()
-          .eq("driver_id", driver.id);
-
-        if (error) {
-          console.warn("Could not clear location on logout:", error.message);
-        }
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [user, driver, stopWatching]);
-
-  // Pause GPS when the app goes to background; resume row stays as the
-  // last known position (foreground-only sharing).
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active" && subscriptionRef.current) {
-        subscriptionRef.current.remove();
-        subscriptionRef.current = null;
-      } else if (state === "active" && sharing && driver?.id) {
-        // Re-subscribe when the driver returns to the app mid-trip.
-        Location.watchPositionAsync(WATCH_OPTIONS, (pos) =>
-          pushLocation(pos.coords),
-        ).then((sub) => {
-          subscriptionRef.current = sub;
-        });
-      }
-    });
-    return () => sub.remove();
-  }, [sharing, driver, pushLocation]);
-
-  // Never leave an orphaned watch subscription behind.
-  useEffect(() => stopWatching, [stopWatching]);
+  let tripMessage = "";
+  if (sharing && !hasActiveJourney) {
+    tripMessage =
+      "Location is shared. Start a student's journey to send arrival alerts.";
+  } else if (sharing) {
+    tripMessage = foregroundOnly
+      ? "Parents are alerted when you are about 5 minutes away. Keep the app open."
+      : "Parents are alerted when you are about 5 minutes away. You can lock your phone.";
+  }
+  const message = statusMessage || tripMessage;
 
   const value = useMemo(
-    () => ({ sharing, statusMessage, startTrip, endTrip }),
-    [sharing, statusMessage, startTrip, endTrip],
+    () => ({
+      sharing,
+      statusMessage: message,
+      hasActiveJourney,
+      startTrip,
+      endTrip: stopTrip,
+    }),
+    [sharing, message, hasActiveJourney, startTrip, stopTrip],
   );
 
   return (

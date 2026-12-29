@@ -1,5 +1,7 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { unregisterPushToken } from "../lib/pushNotifications";
 import { supabase } from "../lib/supabase";
+import { endTrip } from "../lib/tripTracker";
 
 export const AuthContext = createContext(null);
 
@@ -14,7 +16,7 @@ async function fetchProfile(userId) {
 
   if (error) {
     console.warn("Could not load profile:", error.message);
-    return null;
+    throw new Error("Could not load your account. Check your connection.");
   }
 
   return data;
@@ -39,56 +41,75 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
 
-  useEffect(() => {
-    let mounted = true;
+  const [loadFailed, setLoadFailed] = useState(false);
 
-    async function restoreSession() {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+  const busyRef = useRef(false);
 
-        if (!session?.user) {
-          if (mounted) setUser(null);
-          return;
-        }
+  const restoreSession = useCallback(async () => {
+    try {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
 
-        const profile = await fetchProfile(session.user.id);
+      if (!session?.user) {
+        setUser(null);
 
-        if (mounted) {
-          setUser(buildUser(session.user, profile));
-        }
-      } catch (error) {
-        console.warn("Session restore failed:", error.message);
-        if (mounted) setUser(null);
-      } finally {
-        if (mounted) setChecking(false);
+        setLoadFailed(error?.name === "AuthRetryableFetchError");
+        return;
       }
+
+      const profile = await fetchProfile(session.user.id);
+      setUser(buildUser(session.user, profile));
+      setLoadFailed(false);
+    } catch (error) {
+      console.warn("Session restore failed:", error.message);
+      setLoadFailed(true);
+    } finally {
+      setChecking(false);
     }
+  }, []);
 
+  const reload = useCallback(() => {
+    setChecking(true);
+    return restoreSession();
+  }, [restoreSession]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     restoreSession();
-
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         setUser(null);
         return;
       }
+      if (event === "INITIAL_SESSION" || !session?.user) return;
 
-      if (session?.user) {
-        const profile = await fetchProfile(session.user.id);
-        setUser(buildUser(session.user, profile));
-      }
+      setTimeout(async () => {
+        if (busyRef.current) return;
+        try {
+          const profile = await fetchProfile(session.user.id);
+          setUser(buildUser(session.user, profile));
+          setLoadFailed(false);
+        } catch {}
+      }, 0);
     });
 
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
+    return () => subscription.unsubscribe();
+  }, [restoreSession]);
 
   async function signUp(name, email, password, phone) {
+    busyRef.current = true;
+    try {
+      return await createAccount(name, email, password, phone);
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  async function createAccount(name, email, password, phone) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -104,8 +125,6 @@ export function AuthProvider({ children }) {
     const authUser = data.user;
 
     if (authUser) {
-      // Create the profile row. If it already exists (e.g. created by a
-      // database trigger) this updates it instead of failing.
       await supabase.from("profiles").upsert({
         id: authUser.id,
         name,
@@ -114,10 +133,10 @@ export function AuthProvider({ children }) {
       });
     }
 
-    // If email confirmation is enabled, no session exists yet — the user
-    // must confirm their email before signing in.
-    const profile = authUser ? await fetchProfile(authUser.id) : null;
-    setUser(buildUser(authUser, profile));
+    if (!data.session) return false;
+
+    setUser(buildUser(authUser, { name, phone }));
+    return true;
   }
 
   async function signIn(email, password) {
@@ -127,13 +146,20 @@ export function AuthProvider({ children }) {
     });
 
     if (error) {
-      throw new Error("Invalid email or password.");
+      throw new Error(
+        error.name === "AuthRetryableFetchError"
+          ? "Check your internet connection and try again."
+          : error.code === "email_not_confirmed"
+            ? "Confirm your email first, using the link we sent you."
+            : "Invalid email or password.",
+      );
     }
 
     const profile = await fetchProfile(data.user.id);
     const loggedInUser = buildUser(data.user, profile);
 
     setUser(loggedInUser);
+    setLoadFailed(false);
     return loggedInUser;
   }
 
@@ -145,20 +171,19 @@ export function AuthProvider({ children }) {
       throw new Error("Role is already assigned.");
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .update({ role: selectedRole })
-      .eq("id", user.id);
+      .eq("id", user.id)
+      .select("id");
 
-    if (error) {
+    if (error || !data?.length) {
       throw new Error("Unable to save your role. Please try again.");
     }
 
     setUser({ ...user, role: selectedRole });
   }
 
-  // Save CNIC details on the caller's own profile row.
-  // Only the columns provided are updated.
   async function updateIdentity({ cnicNumber, cnicFrontPath, cnicBackPath }) {
     if (!user) {
       throw new Error("Please sign in first.");
@@ -166,8 +191,7 @@ export function AuthProvider({ children }) {
 
     const updates = {};
     if (cnicNumber !== undefined) updates.cnic_number = cnicNumber;
-    if (cnicFrontPath !== undefined)
-      updates.cnic_front_path = cnicFrontPath;
+    if (cnicFrontPath !== undefined) updates.cnic_front_path = cnicFrontPath;
     if (cnicBackPath !== undefined) updates.cnic_back_path = cnicBackPath;
 
     const { error } = await supabase
@@ -180,15 +204,21 @@ export function AuthProvider({ children }) {
     }
 
     const profile = await fetchProfile(user.id);
-    setUser(buildUser(
-      { id: user.id, email: user.email, user_metadata: {} },
-      profile,
-    ));
+    setUser(
+      buildUser({ id: user.id, email: user.email, user_metadata: {} }, profile),
+    );
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    await endTrip();
+    await unregisterPushToken();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      throw new Error("Unable to logout. Check your internet connection.");
+    }
     setUser(null);
+    setLoadFailed(false);
   }
 
   return (
@@ -196,6 +226,8 @@ export function AuthProvider({ children }) {
       value={{
         user,
         checking,
+        loadFailed,
+        reload,
         signUp,
         signIn,
         setRole,

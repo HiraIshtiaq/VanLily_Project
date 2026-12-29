@@ -2,9 +2,6 @@ import { FontAwesome } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors, Radius, Typography } from "../constants/design";
 
-/**
- * Friendly empty-state block used across list screens.
- */
 export default function EmptyState({
   icon = "inbox",
   iconColor = Colors.primary,

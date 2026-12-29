@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -6,13 +7,10 @@ import { supabase } from "./supabase";
 
 const CHANNEL_ID = "default";
 
-// Last token this install registered — kept so logout can unregister
-// even after the user object is cleared.
+const TOKEN_KEY = "vanlily.pushToken";
 let currentToken = null;
+let rotationSubscription = null;
 
-// Foreground behaviour: show the system banner + sound so pushes are
-// visible while the app is open (the in-app list updates separately,
-// so there is no duplicate *notification row* — just the banner).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -27,11 +25,9 @@ async function ensureAndroidChannel() {
 
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: "VanLily Alerts",
-    // 6 = AndroidImportance.HIGH (enum lives in a types-only module,
-    // so the numeric value is used directly).
     importance: 6,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#208AEF",
+    lightColor: "#74836A",
   });
 }
 
@@ -43,10 +39,47 @@ function resolveProjectId() {
   );
 }
 
-// Request permission, fetch the Expo push token and register it for
-// the signed-in user. Returns the token or null when unavailable
-// (simulator, denied permission, missing EAS project id).
-export async function registerForPushNotificationsAsync(userId) {
+async function saveToken(token) {
+  const { error } = await supabase.rpc("register_device_token", {
+    token,
+    platform: Platform.OS,
+  });
+
+  if (error) {
+    console.warn("Could not register push token:", error.message);
+    return false;
+  }
+
+  currentToken = token;
+  await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
+  return true;
+}
+
+function watchTokenRotation(projectId) {
+  rotationSubscription?.remove();
+  rotationSubscription = Notifications.addPushTokenListener(
+    async (devicePushToken) => {
+      try {
+        const { data: token } = await Notifications.getExpoPushTokenAsync({
+          projectId,
+          devicePushToken,
+        });
+        if (currentToken && token && token !== currentToken) {
+          await saveToken(token);
+        }
+      } catch (error) {
+        console.warn("Push token refresh failed:", error?.message || error);
+      }
+    },
+  );
+}
+
+export const hasPushToken = () => currentToken !== null;
+
+export async function registerForPushNotificationsAsync(
+  userId,
+  { prompt = true } = {},
+) {
   if (!userId) return null;
   if (!Device.isDevice) {
     console.warn("Push notifications require a physical device.");
@@ -62,51 +95,25 @@ export async function registerForPushNotificationsAsync(userId) {
     return null;
   }
 
-  await ensureAndroidChannel();
-
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let finalStatus = existing;
-
-  if (existing !== "granted") {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-
-  if (finalStatus !== "granted") {
-    console.warn("Notification permission denied.");
-    return null;
-  }
-
   try {
-    const token = (
-      await Notifications.getExpoPushTokenAsync({ projectId })
-    ).data;
+    await ensureAndroidChannel();
 
-    if (!token) return null;
+    let { status } = await Notifications.getPermissionsAsync();
+    if (status !== "granted" && prompt) {
+      ({ status } = await Notifications.requestPermissionsAsync());
+    }
 
-    const { error } = await supabase.rpc("register_device_token", {
-      token,
-      platform: Platform.OS,
-    });
-
-    if (error) {
-      console.warn("Could not register push token:", error.message);
+    if (status !== "granted") {
+      console.warn("Notification permission denied.");
       return null;
     }
 
-    currentToken = token;
-
-    // Re-register if Expo rotates the token while the app runs.
-    Notifications.addPushTokenListener?.(({ data: newToken }) => {
-      if (newToken && newToken !== currentToken) {
-        currentToken = newToken;
-        supabase.rpc("register_device_token", {
-          token: newToken,
-          platform: Platform.OS,
-        });
-      }
+    const { data: token } = await Notifications.getExpoPushTokenAsync({
+      projectId,
     });
+    if (!token || !(await saveToken(token))) return null;
 
+    watchTokenRotation(projectId);
     return token;
   } catch (error) {
     console.warn("Push registration failed:", error?.message || error);
@@ -114,20 +121,37 @@ export async function registerForPushNotificationsAsync(userId) {
   }
 }
 
-// Remove this install's token from the database (logout, permission
-// revoked). The token stays valid on Expo's side; it simply stops
-// being associated with the account.
+export async function showLocalFallback(row) {
+  if (currentToken || Platform.OS === "web") return;
+
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: row.title,
+        body: row.message || "",
+        data: { type: row.type, relatedId: row.related_id },
+      },
+      trigger: Platform.OS === "android" ? { channelId: CHANNEL_ID } : null,
+    });
+  } catch (error) {
+    console.warn("Could not show notification:", error?.message || error);
+  }
+}
+
 export async function unregisterPushToken() {
-  const token = currentToken;
+  rotationSubscription?.remove();
+  rotationSubscription = null;
+
+  const token =
+    currentToken || (await AsyncStorage.getItem(TOKEN_KEY).catch(() => null));
   currentToken = null;
 
   if (!token) return;
 
   try {
-    // Auth may already be signed out — send with whatever session
-    // remains; if it fails the token row expires harmlessly because
-    // Expo reports DeviceNotRegistered on next send.
-    await supabase.rpc("unregister_device_token", { token });
+    const { error } = await supabase.rpc("unregister_device_token", { token });
+    if (error) throw error;
+    await AsyncStorage.removeItem(TOKEN_KEY);
   } catch (error) {
     console.warn("Could not unregister push token:", error?.message || error);
   }

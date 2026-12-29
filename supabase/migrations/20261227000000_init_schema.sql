@@ -1,10 +1,3 @@
--- VanLily core schema: drivers, children, requests, absences, fees,
--- notifications and live driver locations. All tables use RLS so users
--- only see data they are allowed to.
-
--- ============================================================
--- drivers: one row per driver account (linked to a profile)
--- ============================================================
 create table public.drivers (
   id uuid primary key default gen_random_uuid(),
   user_id uuid unique references public.profiles(id) on delete set null,
@@ -18,28 +11,21 @@ create table public.drivers (
 
 alter table public.drivers enable row level security;
 
--- Any signed-in user can browse drivers (parents search for them).
 create policy "Drivers are viewable by authenticated users"
   on public.drivers for select
   to authenticated
   using (true);
 
--- A driver can create their own driver record on first login.
 create policy "Drivers can insert their own record"
   on public.drivers for insert
   to authenticated
   with check (user_id = auth.uid());
 
--- A driver can update their own record.
 create policy "Drivers can update their own record"
   on public.drivers for update
   to authenticated
   using (user_id = auth.uid());
 
--- ============================================================
--- children: students belonging to a parent, optionally assigned
--- to a driver. Journey fields are text to match the existing UI.
--- ============================================================
 create table public.children (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.profiles(id) on delete cascade,
@@ -69,13 +55,11 @@ create index children_driver_id_idx on public.children(driver_id);
 
 alter table public.children enable row level security;
 
--- Parents see only their own children.
 create policy "Parents read own children"
   on public.children for select
   to authenticated
   using (parent_id = auth.uid());
 
--- Drivers see children assigned to them.
 create policy "Drivers read assigned children"
   on public.children for select
   to authenticated
@@ -85,7 +69,6 @@ create policy "Drivers read assigned children"
     )
   );
 
--- Drivers add children when accepting a transport request.
 create policy "Drivers insert assigned children"
   on public.children for insert
   to authenticated
@@ -95,7 +78,6 @@ create policy "Drivers insert assigned children"
     )
   );
 
--- Parents and the assigned driver can update a child.
 create policy "Owners update children"
   on public.children for update
   to authenticated
@@ -106,7 +88,6 @@ create policy "Owners update children"
     )
   );
 
--- The assigned driver can remove a child.
 create policy "Drivers delete assigned children"
   on public.children for delete
   to authenticated
@@ -116,9 +97,6 @@ create policy "Drivers delete assigned children"
     )
   );
 
--- ============================================================
--- transport_requests: parent asks to join a driver's van
--- ============================================================
 create table public.transport_requests (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.profiles(id) on delete cascade,
@@ -164,8 +142,6 @@ create policy "Parents create transport requests"
   to authenticated
   with check (parent_id = auth.uid());
 
--- Parents can update their own requests (e.g. cancel), drivers can
--- update requests addressed to them (accept / reject).
 create policy "Owners update transport requests"
   on public.transport_requests for update
   to authenticated
@@ -176,10 +152,6 @@ create policy "Owners update transport requests"
     )
   );
 
--- ============================================================
--- driver_change_requests: parent asks to move a child to a
--- different driver
--- ============================================================
 create table public.driver_change_requests (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.profiles(id) on delete cascade,
@@ -234,9 +206,6 @@ create policy "Owners update change requests"
     )
   );
 
--- ============================================================
--- absence_requests: parent reports a child will be absent
--- ============================================================
 create table public.absence_requests (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.profiles(id) on delete cascade,
@@ -257,7 +226,6 @@ create policy "Parents manage own absence requests"
   to authenticated
   using (parent_id = auth.uid());
 
--- The child's driver can see absences for their students.
 create policy "Drivers read student absences"
   on public.absence_requests for select
   to authenticated
@@ -280,9 +248,6 @@ create policy "Parents update own absence requests"
   to authenticated
   using (parent_id = auth.uid());
 
--- ============================================================
--- driver_absences: driver reports they will be unavailable
--- ============================================================
 create table public.driver_absences (
   id uuid primary key default gen_random_uuid(),
   driver_id uuid not null references public.drivers(id) on delete cascade,
@@ -314,9 +279,6 @@ create policy "Drivers insert own absences"
     )
   );
 
--- ============================================================
--- fees: monthly transport fee per child
--- ============================================================
 create table public.fees (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.profiles(id) on delete cascade,
@@ -352,7 +314,6 @@ create policy "Drivers read their student fees"
     )
   );
 
--- Drivers create a fee when they accept a student.
 create policy "Drivers insert fees for their students"
   on public.fees for insert
   to authenticated
@@ -362,7 +323,6 @@ create policy "Drivers insert fees for their students"
     )
   );
 
--- Parents submit payment (status change), drivers confirm payment.
 create policy "Owners update fees"
   on public.fees for update
   to authenticated
@@ -373,10 +333,6 @@ create policy "Owners update fees"
     )
   );
 
--- ============================================================
--- notifications: in-app notification centre. recipient_id is the
--- profile that should see it; null + role = broadcast to a role.
--- ============================================================
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   recipient_id uuid references public.profiles(id) on delete cascade,
@@ -393,7 +349,6 @@ create index notifications_recipient_id_idx on public.notifications(recipient_id
 
 alter table public.notifications enable row level security;
 
--- Users read notifications addressed to them, plus parent broadcasts.
 create policy "Users read own notifications"
   on public.notifications for select
   to authenticated
@@ -406,23 +361,16 @@ create policy "Users read own notifications"
     )
   );
 
--- Any signed-in user can raise a notification (driver -> parent,
--- parent -> driver, system events).
 create policy "Authenticated users create notifications"
   on public.notifications for insert
   to authenticated
   with check (true);
 
--- Only the recipient can mark their notifications as read.
 create policy "Recipients update notifications"
   on public.notifications for update
   to authenticated
   using (recipient_id = auth.uid());
 
--- ============================================================
--- driver_locations: ONE row per driver = current trip position.
--- Upserted on each update; cleared when the trip ends.
--- ============================================================
 create table public.driver_locations (
   driver_id uuid primary key references public.drivers(id) on delete cascade,
   latitude double precision not null,
@@ -432,7 +380,6 @@ create table public.driver_locations (
 
 alter table public.driver_locations enable row level security;
 
--- Drivers write their own location.
 create policy "Drivers upsert own location"
   on public.driver_locations for insert
   to authenticated
@@ -460,7 +407,6 @@ create policy "Drivers delete own location"
     )
   );
 
--- Parents can see the location of the driver assigned to their child.
 create policy "Parents read driver location"
   on public.driver_locations for select
   to authenticated
@@ -471,7 +417,6 @@ create policy "Parents read driver location"
     )
   );
 
--- Drivers can read their own location too.
 create policy "Drivers read own location"
   on public.driver_locations for select
   to authenticated

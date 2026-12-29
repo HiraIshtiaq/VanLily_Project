@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "503268883586",
+    "project_id": "vanlily",
+    "storage_bucket": "vanlily.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:503268883586:android:eaa93f93b3198bc5bb089b",
+        "android_client_info": {
+          "package_name": "com.hiraishtiaq.vanlily"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByiE2nVGgtErgRuODOpEIU12YB2Q7D5Bw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

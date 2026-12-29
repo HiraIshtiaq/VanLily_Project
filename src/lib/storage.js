@@ -2,8 +2,6 @@ import * as ImagePicker from "expo-image-picker";
 import { Alert } from "react-native";
 import { supabase } from "./supabase";
 
-// Pick an image from the device library or camera.
-// Returns the asset object, or null if the user cancelled / denied.
 export async function pickImage(useCamera = false) {
   const permission = useCamera
     ? await ImagePicker.requestCameraPermissionsAsync()
@@ -37,8 +35,6 @@ export async function pickImage(useCamera = false) {
   return result.assets[0];
 }
 
-// Upload an image asset to a Supabase Storage bucket.
-// `path` must live inside the caller's uid folder (enforced by RLS).
 export async function uploadImage(bucket, path, asset) {
   const response = await fetch(asset.uri);
   const blob = await response.blob();
@@ -61,7 +57,6 @@ export function getPublicUrl(bucket, path) {
   return data?.publicUrl || null;
 }
 
-// Private buckets need short-lived signed URLs for previews.
 export async function getSignedUrl(bucket, path, expiresInSeconds = 3600) {
   const { data, error } = await supabase.storage
     .from(bucket)
@@ -75,7 +70,6 @@ export async function getSignedUrl(bucket, path, expiresInSeconds = 3600) {
   return data?.signedUrl || null;
 }
 
-// Strip everything except digits so "35202-1234567-1" -> "3520212345671".
 export function normalizeCnic(value) {
   return (value || "").replace(/\D/g, "");
 }

@@ -1,7 +1,3 @@
--- The functions gateway requires a JWT, not the new sb_publishable_
--- key format. Use the project's legacy anon JWT (public-equivalent —
--- it identifies the project, grants no privileges beyond anon) for
--- the trigger -> Edge Function call.
 create or replace function public.dispatch_push_notification()
 returns trigger
 language plpgsql

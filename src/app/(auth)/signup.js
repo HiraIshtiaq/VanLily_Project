@@ -2,23 +2,18 @@ import { FontAwesome } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useContext, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Input from "../../components/Input";
-import { AuthContext } from "../../context/AuthContext";
+import KeyboardScrollView from "../../components/KeyboardScrollView";
 import { Colors, Radius, Shadows } from "../../constants/design";
+import { AuthContext } from "../../context/AuthContext";
 
 export default function Signup() {
   const { signUp } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
 
+  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -38,29 +33,35 @@ export default function Signup() {
   });
 
   const onSubmit = async (data) => {
+    if (loading) return;
+    setLoading(true);
     try {
-      await signUp(
+      const signedIn = await signUp(
         data.name,
         data.email.trim().toLowerCase(),
         data.password,
         data.phone,
       );
 
-      router.push("/(auth)/role");
+      if (!signedIn) {
+        Alert.alert(
+          "Confirm Your Email",
+          "We sent you a confirmation link. Open it, then log in.",
+        );
+        router.replace("/(auth)/login");
+      }
     } catch (error) {
-      Alert.alert("Signup Failed", "Unable to create your account.");
+      Alert.alert("Signup Failed", error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <ScrollView
+    <KeyboardScrollView
+      bottomInset
       style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + 20 },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
     >
       <View style={styles.brandRow}>
         <View style={styles.logo}>
@@ -228,11 +229,14 @@ export default function Signup() {
         <Pressable
           style={({ pressed }) => [
             styles.signupButton,
-            pressed && styles.buttonPressed,
+            (pressed || loading) && styles.buttonPressed,
           ]}
           onPress={handleSubmit(onSubmit)}
+          disabled={loading}
         >
-          <Text style={styles.signupButtonText}>Create Account</Text>
+          <Text style={styles.signupButtonText}>
+            {loading ? "Creating account..." : "Create Account"}
+          </Text>
 
           <FontAwesome name="arrow-right" size={16} color={Colors.surface} />
         </Pressable>
@@ -245,7 +249,7 @@ export default function Signup() {
           <Text style={styles.loginText}> Login</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 

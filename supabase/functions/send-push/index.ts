@@ -1,15 +1,8 @@
-// Sends a Supabase `notifications` row to recipients' devices via the
-// Expo Push API. Invoked asynchronously by the
-// `notifications_push_dispatch` DB trigger (pg_net) with
-// { notification_id }.
-//
-// Runs with the service role so it can read device_tokens and update
-// notifications.push_sent_at regardless of RLS. The service-role key
-// never leaves the server.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const BATCH_SIZE = 100;
+const ARRIVAL_TTL_SECONDS = 600;
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -17,8 +10,6 @@ const supabase = createClient(
 );
 
 function recipientRoleToProfileRole(role: string) {
-  // notifications.recipient_role is lowercase; profiles.role is
-  // 'Parent' / 'Driver'.
   if (role === "parent") return "Parent";
   if (role === "driver") return "Driver";
   return null;
@@ -34,7 +25,6 @@ Deno.serve(async (req) => {
     const body = await req.json();
     notificationId = body?.notification_id || null;
   } catch {
-    // fall through — handled below
   }
 
   if (!notificationId) {
@@ -54,12 +44,9 @@ Deno.serve(async (req) => {
     return Response.json({ skipped: "notification not found" });
   }
   if (notification.push_sent_at) {
-    // Already dispatched — prevents duplicate pushes on retries.
     return Response.json({ skipped: "already sent" });
   }
 
-  // Resolve recipient profile ids: direct recipient, or every profile
-  // matching the broadcast role.
   let recipientIds: string[] = [];
   if (notification.recipient_id) {
     recipientIds = [notification.recipient_id];
@@ -108,6 +95,7 @@ Deno.serve(async (req) => {
     sound: "default",
     channelId: "default",
     priority: "high",
+    ...(notification.type === "arrival" ? { ttl: ARRIVAL_TTL_SECONDS } : {}),
     data: {
       notificationId: notification.id,
       type: notification.type,
@@ -117,6 +105,7 @@ Deno.serve(async (req) => {
   }));
 
   const deadTokens: string[] = [];
+  const errors: string[] = [];
   let sentCount = 0;
 
   for (let i = 0; i < messages.length; i += BATCH_SIZE) {
@@ -133,6 +122,7 @@ Deno.serve(async (req) => {
 
     if (!response.ok) {
       console.error("Expo push API error:", response.status, await response.text());
+      errors.push(`HTTP ${response.status}`);
       continue;
     }
 
@@ -146,11 +136,11 @@ Deno.serve(async (req) => {
         deadTokens.push(batch[index].to);
       } else {
         console.warn("Push ticket error:", JSON.stringify(ticket));
+        errors.push(ticket?.details?.error || ticket?.message || "unknown");
       }
     });
   }
 
-  // Remove tokens Expo reports as unregistered so we stop targeting them.
   if (deadTokens.length > 0) {
     await supabase
       .from("device_tokens")
@@ -163,5 +153,5 @@ Deno.serve(async (req) => {
     .update({ push_sent_at: new Date().toISOString() })
     .eq("id", notification.id);
 
-  return Response.json({ sent: sentCount, deadTokensRemoved: deadTokens.length });
+  return Response.json({ sent: sentCount, deadTokensRemoved: deadTokens.length, errors });
 });

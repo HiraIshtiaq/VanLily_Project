@@ -3,23 +3,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, Typography } from "../constants/design";
 
-/**
- * Consistent screen header.
- * - onBack: shows a circular back button on the left
- * - title / subtitle: left-aligned heading block
- * - right: optional node rendered on the right edge
- */
 export default function Header({ title, subtitle, onBack, right, style }) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingTop: insets.top + 10 },
-        style,
-      ]}
-    >
+    <View style={[styles.container, { paddingTop: insets.top + 10 }, style]}>
       {onBack ? (
         <Pressable
           onPress={onBack}

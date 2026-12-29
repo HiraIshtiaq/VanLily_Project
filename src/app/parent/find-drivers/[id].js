@@ -6,16 +6,18 @@ import {
   Alert,
   Linking,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import KeyboardScrollView from "../../../components/KeyboardScrollView";
 import Header from "../../../components/Header";
+import MissingScreen from "../../../components/MissingScreen";
 import { AuthContext } from "../../../context/AuthContext";
 import { fetchDriversWithSchools } from "../../../lib/driverSchools";
 import { useTransport } from "../../../hooks/useTransport";
+import { goBack } from "../../../lib/goBack";
 import { Colors, Radius, Shadows } from "../../../constants/design";
 
 export default function DriverDetails() {
@@ -30,7 +32,7 @@ export default function DriverDetails() {
 
   useEffect(() => {
     fetchDriversWithSchools().then((all) => {
-      setDriver(all.find((item) => String(item.id) === String(id)) || null);
+      setDriver(all?.find((item) => String(item.id) === String(id)) || null);
     });
   }, [id]);
 
@@ -39,21 +41,24 @@ export default function DriverDetails() {
   const [homeAddress, setHomeAddress] = useState("");
   const [pickupLocation, setPickupLocation] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [sending, setSending] = useState(false);
   const [monthlyFee, setMonthlyFee] = useState("");
 
   if (driver === undefined) {
-    return <View style={styles.container} />;
+    return <MissingScreen title="Driver Details" loading />;
   }
 
   if (!driver) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.centerText}>Driver not found.</Text>
-      </View>
+      <MissingScreen
+        title="Driver Details"
+        message="Could not load this driver."
+      />
     );
   }
 
   async function submitRequest() {
+    if (sending) return;
     if (!childName || !className || !school) {
       Alert.alert(
         "Missing Information",
@@ -97,6 +102,7 @@ export default function DriverDetails() {
       return;
     }
 
+    setSending(true);
     try {
       await addJoinRequest({
         driverId: driver.id,
@@ -122,6 +128,8 @@ export default function DriverDetails() {
     } catch {
       Alert.alert("Error", "Unable to submit your request. Please try again.");
       return;
+    } finally {
+      setSending(false);
     }
 
     Alert.alert(
@@ -130,7 +138,10 @@ export default function DriverDetails() {
       [
         {
           text: "OK",
-          onPress: () => router.replace("/parent/requests"),
+          onPress: () => {
+            router.dismissTo("/parent");
+            router.push("/parent/requests");
+          },
         },
       ],
     );
@@ -139,14 +150,13 @@ export default function DriverDetails() {
   return (
     <View style={styles.container}>
       <View style={styles.headerWrap}>
-        <Header title="Driver Details" onBack={() => router.back()} />
+        <Header title="Driver Details" onBack={goBack} />
       </View>
 
-      <ScrollView
+      <KeyboardScrollView
+        bottomInset
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.driverCard}>
           {driver.avatarUrl ? (
@@ -182,7 +192,11 @@ export default function DriverDetails() {
               styles.callButton,
               pressed && styles.pressed,
             ]}
-            onPress={() => Linking.openURL(`tel:${driver.phone}`)}
+            onPress={() =>
+              Linking.openURL(`tel:${driver.phone}`).catch(() =>
+                Alert.alert("Error", "Could not open the phone dialer."),
+              )
+            }
           >
             <FontAwesome name="phone" size={15} color={Colors.ink} />
             <Text style={styles.callText}>Call Driver</Text>
@@ -206,7 +220,7 @@ export default function DriverDetails() {
               <Text style={styles.schoolName}>{item.name}</Text>
               <View style={styles.routeRow}>
                 <FontAwesome name="clock-o" size={13} color={Colors.muted} />
-                <Text style={styles.routeText}>Pickup: {item.pickupTime}</Text>
+                <Text style={styles.routeText}>Pickup: {item.pickupTime || "Not provided"}</Text>
               </View>
               <View style={styles.routeRow}>
                 <FontAwesome
@@ -214,18 +228,18 @@ export default function DriverDetails() {
                   size={13}
                   color={Colors.muted}
                 />
-                <Text style={styles.routeText}>Drop-off: {item.dropTime}</Text>
+                <Text style={styles.routeText}>Drop-off: {item.dropTime || "Not provided"}</Text>
               </View>
               <View style={styles.routeRow}>
                 <FontAwesome name="map-marker" size={13} color={Colors.muted} />
                 <Text style={styles.routeText}>
-                  Pickup areas: {item.pickupAreas.join(", ")}
+                  Pickup areas: {item.pickupAreas.join(", ") || "Not provided"}
                 </Text>
               </View>
               <View style={styles.routeRow}>
                 <FontAwesome name="map-marker" size={13} color={Colors.muted} />
                 <Text style={styles.routeText}>
-                  Drop-off areas: {item.dropAreas.join(", ")}
+                  Drop-off areas: {item.dropAreas.join(", ") || "Not provided"}
                 </Text>
               </View>
             </View>
@@ -297,12 +311,13 @@ export default function DriverDetails() {
         <Pressable
           style={({ pressed }) => [
             styles.submitButton,
-            pressed && styles.pressed,
+            (pressed || sending) && styles.pressed,
           ]}
           onPress={submitRequest}
+          disabled={sending}
         >
           <FontAwesome name="paper-plane" size={15} color={Colors.surface} />
-          <Text style={styles.submitText}>Send Join Request</Text>
+          <Text style={styles.submitText}>{sending ? "Sending…" : "Send Join Request"}</Text>
         </Pressable>
 
         <View style={styles.privacyNote}>
@@ -314,7 +329,7 @@ export default function DriverDetails() {
         </View>
 
         <View style={styles.bottomSpace} />
-      </ScrollView>
+      </KeyboardScrollView>
     </View>
   );
 }
@@ -362,6 +377,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   driverName: {
+    textAlign: "center",
     fontSize: 19,
     fontWeight: "800",
     color: Colors.ink,
@@ -505,17 +521,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     fontWeight: "500",
-  },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.background,
-  },
-  centerText: {
-    color: Colors.ink,
-    fontSize: 16,
-    fontWeight: "600",
   },
   bottomSpace: {
     height: 30,
