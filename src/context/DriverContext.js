@@ -73,40 +73,6 @@ function mapStudent(row) {
   };
 }
 
-function studentToRow(student) {
-  return {
-    id: student.id,
-    parent_id: student.parentId || student.parent_id || null,
-    driver_id: student.driverId || student.driver_id || null,
-    name: student.name,
-    class_name: student.className ?? student.class_name ?? "",
-    school: student.school ?? "",
-    school_id: student.schoolId ?? student.school_id ?? null,
-    status: student.status ?? "Assigned",
-    home_distance: student.homeDistance ?? student.home_distance ?? "",
-    home_minutes: student.homeMinutes ?? student.home_minutes ?? "",
-    school_distance: student.schoolDistance ?? student.school_distance ?? "",
-    school_minutes: student.schoolMinutes ?? student.school_minutes ?? "",
-    pickup_time: student.pickupTime ?? student.pickup_time ?? "",
-    arrival_time: student.arrivalTime ?? student.arrival_time ?? "",
-    last_updated: student.lastUpdated ?? student.last_updated ?? "",
-    home_address: student.homeAddress ?? student.home_address ?? "",
-    pickup_location: student.pickupLocation ?? student.pickup_location ?? "",
-    pickup_latitude: student.pickupLatitude ?? student.pickup_latitude ?? null,
-    pickup_longitude:
-      student.pickupLongitude ?? student.pickup_longitude ?? null,
-    avatar_url: student.avatarPath ?? student.avatar_url ?? null,
-    instructions: student.instructions ?? "",
-    parent_name: student.parentName ?? student.parent_name ?? "",
-    parent_email: student.parentEmail ?? student.parent_email ?? "",
-    parent_phone: student.parentPhone ?? student.parent_phone ?? "",
-  };
-}
-
-const isUuid = (value) =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-
 export function DriverProvider({ children }) {
   const { user } = useContext(AuthContext);
 
@@ -230,48 +196,6 @@ export function DriverProvider({ children }) {
       })),
     [savedStudents, journeys, today],
   );
-
-  const addStudent = useCallback(async (student) => {
-    const row = studentToRow(student);
-
-    if (!isUuid(row.id)) {
-      delete row.id;
-    }
-
-    for (const column of [
-      "pickup_latitude",
-      "pickup_longitude",
-      "avatar_url",
-    ]) {
-      if (row[column] == null) delete row[column];
-    }
-
-    const { data, error } = await supabase
-      .from("children")
-      .upsert(row, { onConflict: "id" })
-      .select(CHILD_SELECT)
-      .single();
-
-    if (error) {
-      console.warn("Could not save student:", error.message);
-      throw error;
-    }
-
-    const mapped = mapStudent(data);
-
-    setStudents((previous) => {
-      const exists = previous.some(
-        (item) => String(item.id) === String(mapped.id),
-      );
-      return exists
-        ? previous.map((item) =>
-            String(item.id) === String(mapped.id) ? mapped : item,
-          )
-        : [...previous, mapped];
-    });
-
-    return mapped;
-  }, []);
 
   const getAffectedParentIds = useCallback(
     async (school) => {
@@ -731,7 +655,6 @@ export function DriverProvider({ children }) {
     () => ({
       driver,
       students,
-      addStudent,
       addDriverAbsence,
       addSchool,
       updateSchool,
@@ -747,7 +670,6 @@ export function DriverProvider({ children }) {
     [
       driver,
       students,
-      addStudent,
       addDriverAbsence,
       addSchool,
       updateSchool,

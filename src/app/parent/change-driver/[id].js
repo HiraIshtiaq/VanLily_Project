@@ -8,6 +8,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import KeyboardScrollView from "../../../components/KeyboardScrollView";
@@ -29,6 +30,7 @@ export default function ChangeDriver() {
   const [sending, setSending] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [drivers, setDrivers] = useState(undefined);
+  const [monthlyFee, setMonthlyFee] = useState("");
 
   useEffect(() => {
     fetchDriversWithSchools().then(setDrivers);
@@ -68,6 +70,16 @@ export default function ChangeDriver() {
       return;
     }
 
+    const feeAmount = Number(monthlyFee);
+
+    if (!Number.isFinite(feeAmount) || feeAmount <= 0) {
+      Alert.alert(
+        "Monthly Fee Required",
+        "Please enter the monthly fee for the new driver.",
+      );
+      return;
+    }
+
     const schoolRoute = selectedDriver.schools.find(
       (school) => school.name === child.school,
     );
@@ -101,6 +113,7 @@ export default function ChangeDriver() {
       van: selectedDriver.van,
       pickupTime: schoolRoute.pickupTime,
       dropTime: schoolRoute.dropTime,
+      monthlyFee: feeAmount,
       });
     } catch {
       Alert.alert("Error", "Unable to submit your request. Please try again.");
@@ -121,6 +134,7 @@ export default function ChangeDriver() {
     );
 
     setSelectedDriver(null);
+    setMonthlyFee("");
   }
 
   return (
@@ -241,6 +255,24 @@ export default function ChangeDriver() {
               </Pressable>
             );
           })
+        )}
+
+        {matchingDrivers.length > 0 && (
+          <>
+            <Text style={styles.label}>New Monthly Transport Fee (Rs.) *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter proposed monthly fee"
+              placeholderTextColor={Colors.faint}
+              keyboardType="numeric"
+              value={monthlyFee}
+              onChangeText={setMonthlyFee}
+            />
+            <Text style={styles.helperText}>
+              This fee will be sent to the new driver for approval. A fee record
+              that already exists for this month stays unchanged.
+            </Text>
+          </>
         )}
 
         {matchingDrivers.length > 0 && (
@@ -399,6 +431,28 @@ const styles = StyleSheet.create({
     color: Colors.ink,
     fontWeight: "700",
     fontSize: 13.5,
+  },
+  label: {
+    color: Colors.ink,
+    fontWeight: "700",
+    fontSize: 13,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 14,
+    color: Colors.ink,
+    fontSize: 14,
+  },
+  helperText: {
+    color: Colors.faint,
+    fontSize: 11.5,
+    marginTop: 7,
+    marginBottom: 12,
   },
   submitButton: {
     backgroundColor: Colors.primary,

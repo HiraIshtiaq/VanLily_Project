@@ -265,12 +265,14 @@ export default function ParentDashboard() {
                   size={15}
                   color={Colors.muted}
                 />
-                <Text style={styles.driverText}>{child.driver}</Text>
+                <Text style={styles.driverText}>
+                  {child.driver || "No driver assigned"}
+                </Text>
               </View>
 
               <View style={styles.vanInfo}>
                 <FontAwesome name="bus" size={14} color={Colors.muted} />
-                <Text style={styles.driverText}>{child.van}</Text>
+                <Text style={styles.driverText}>{child.van || "—"}</Text>
               </View>
             </View>
 

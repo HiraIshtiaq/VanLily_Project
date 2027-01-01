@@ -20,6 +20,7 @@ export default function AbsenceScreen() {
   const { childId } = useLocalSearchParams();
   const { childrenList, addAbsenceRequest } = useParent();
   const { addNotification } = useNotifications();
+  const activeChildren = childrenList.filter((child) => child.driverId);
 
   const [selectedChild, setSelectedChild] = useState(
     childId ? String(childId) : "",
@@ -35,7 +36,7 @@ export default function AbsenceScreen() {
       return;
     }
 
-    const child = childrenList.find(
+    const child = activeChildren.find(
       (item) => String(item.id) === String(selectedChild),
     );
 
@@ -111,7 +112,7 @@ export default function AbsenceScreen() {
       <View style={styles.formCard}>
         <Text style={styles.label}>Select Child</Text>
 
-        {childrenList.map((child) => (
+        {activeChildren.map((child) => (
           <Pressable
             key={child.id}
             style={({ pressed }) => [

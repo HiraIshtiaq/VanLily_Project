@@ -89,6 +89,8 @@ export const CHILD_STATUS_BY_STAGE = {
 };
 
 export function childStatusForDay(child, journeys, today) {
+  if (!child.driverId) return child.status;
+
   const started = (journeys || []).filter(
     (journey) =>
       String(journey.child_id) === String(child.id) &&

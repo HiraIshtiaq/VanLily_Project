@@ -43,19 +43,3 @@ export async function fetchDriversWithSchools() {
 
   return (data || []).map(mapDriver);
 }
-
-export async function findSchoolLink(driverId, schoolName) {
-  const { data, error } = await supabase
-    .from("driver_schools")
-    .select("school_id, schools!inner(name)")
-    .eq("driver_id", driverId)
-    .eq("schools.name", schoolName)
-    .maybeSingle();
-
-  if (error) {
-    console.warn("Could not find school link:", error.message);
-    return null;
-  }
-
-  return data || null;
-}

@@ -39,6 +39,7 @@ import {
   journeyStageLabel,
 } from "../../../../../lib/journey";
 import { goBack } from "../../../../../lib/goBack";
+import { confirmEndService } from "../../../../../lib/transportService";
 import { Colors, Radius, Shadows } from "../../../../../constants/design";
 
 export default function ChildDetails() {
@@ -53,6 +54,7 @@ export default function ChildDetails() {
   } = useParent();
   const { user } = useContext(AuthContext);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [ending, setEnding] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -106,6 +108,18 @@ export default function ChildDetails() {
     router.navigate({
       pathname: "/location-picker",
       params: { mode: "child", childId: child.id },
+    });
+  }
+
+  function endService() {
+    confirmEndService({
+      childId: child.id,
+      message: `${child.driver} will no longer transport ${child.name} or see their details. No new monthly fees will be created. Past fees and journeys are kept.`,
+      onStart: () => setEnding(true),
+      onEnd: (ended) => {
+        setEnding(false);
+        if (ended) refresh();
+      },
     });
   }
 
@@ -438,7 +452,9 @@ export default function ChildDetails() {
           )}
           <View style={styles.infoText}>
             <Text style={styles.infoLabel}>Driver name</Text>
-            <Text style={styles.infoValue}>{child.driver}</Text>
+            <Text style={styles.infoValue}>
+              {child.driver || "No driver assigned"}
+            </Text>
           </View>
         </View>
 
@@ -450,7 +466,7 @@ export default function ChildDetails() {
           </View>
           <View style={styles.infoText}>
             <Text style={styles.infoLabel}>Contact number</Text>
-            <Text style={styles.infoValue}>{child.phone}</Text>
+            <Text style={styles.infoValue}>{child.phone || "—"}</Text>
           </View>
         </View>
 
@@ -462,48 +478,74 @@ export default function ChildDetails() {
           </View>
           <View style={styles.infoText}>
             <Text style={styles.infoLabel}>Van number</Text>
-            <Text style={styles.infoValue}>{child.van}</Text>
+            <Text style={styles.infoValue}>{child.van || "—"}</Text>
           </View>
         </View>
       </View>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.trackButton,
-          pressed && styles.pressed,
-        ]}
-        onPress={() => router.navigate(`/parent/track/${child.id}`)}
-      >
-        <FontAwesome name="location-arrow" size={15} color={Colors.surface} />
-        <Text style={styles.trackButtonText}>Track Driver</Text>
-      </Pressable>
+      {child.driverId ? (
+        <>
+          <Pressable
+            style={({ pressed }) => [
+              styles.trackButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.navigate(`/parent/track/${child.id}`)}
+          >
+            <FontAwesome name="location-arrow" size={15} color={Colors.surface} />
+            <Text style={styles.trackButtonText}>Track Driver</Text>
+          </Pressable>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.absenceButton,
-          pressed && styles.pressed,
-        ]}
-        onPress={() =>
-          router.navigate({
-            pathname: "/parent/absence",
-            params: { childId: child.id },
-          })
-        }
-      >
-        <FontAwesome name="calendar-times-o" size={16} color={Colors.surface} />
-        <Text style={styles.absenceButtonText}>Report Absence</Text>
-      </Pressable>
+          <Pressable
+            style={({ pressed }) => [
+              styles.absenceButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() =>
+              router.navigate({
+                pathname: "/parent/absence",
+                params: { childId: child.id },
+              })
+            }
+          >
+            <FontAwesome name="calendar-times-o" size={16} color={Colors.surface} />
+            <Text style={styles.absenceButtonText}>Report Absence</Text>
+          </Pressable>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.changeDriverButton,
-          pressed && styles.pressed,
-        ]}
-        onPress={() => router.navigate(`/parent/change-driver/${child.id}`)}
-      >
-        <FontAwesome name="exchange" size={15} color={Colors.ink} />
-        <Text style={styles.changeDriverText}>Change Driver</Text>
-      </Pressable>
+          <Pressable
+            style={({ pressed }) => [
+              styles.changeDriverButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.navigate(`/parent/change-driver/${child.id}`)}
+          >
+            <FontAwesome name="exchange" size={15} color={Colors.ink} />
+            <Text style={styles.changeDriverText}>Change Driver</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.changeDriverButton,
+              styles.endServiceButton,
+              (pressed || ending) && styles.pressed,
+            ]}
+            onPress={endService}
+            disabled={ending}
+          >
+            <FontAwesome name="ban" size={15} color={Colors.danger} />
+            <Text style={styles.endServiceText}>
+              {ending ? "Ending…" : "End Transport Service"}
+            </Text>
+          </Pressable>
+        </>
+      ) : (
+        <NoticeCard
+          title="No active transport service"
+          text="Past journeys and fee records are kept. Choose a driver to start again."
+          actionLabel="Find Drivers"
+          onPress={() => router.navigate("/parent/find-drivers")}
+        />
+      )}
 
       <View style={styles.bottomSpace} />
     </ScrollView>
@@ -787,6 +829,15 @@ const styles = StyleSheet.create({
   },
   changeDriverText: {
     color: Colors.ink,
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  endServiceButton: {
+    borderColor: Colors.danger,
+    marginTop: 12,
+  },
+  endServiceText: {
+    color: Colors.danger,
     fontWeight: "700",
     fontSize: 14,
   },

@@ -27,6 +27,7 @@ import {
   journeyDestination,
 } from "../../../../../lib/arrivalAlerts";
 import { goBack } from "../../../../../lib/goBack";
+import { confirmEndService } from "../../../../../lib/transportService";
 import {
   DROP,
   PICKUP,
@@ -60,6 +61,7 @@ export default function StudentDetails() {
 
   const today = useToday();
   const [busyDirection, setBusyDirection] = useState(null);
+  const [ending, setEnding] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -157,6 +159,20 @@ export default function StudentDetails() {
     } finally {
       setBusyDirection(null);
     }
+  }
+
+  function endService() {
+    confirmEndService({
+      childId: student.id,
+      message: `${student.name} will be removed from your students and no new monthly fees will be created. Past fee records are kept.`,
+      onStart: () => setEnding(true),
+      onEnd: (ended) => {
+        setEnding(false);
+        if (!ended) return;
+        goBack();
+        refresh();
+      },
+    });
   }
 
   function callParent() {
@@ -430,6 +446,20 @@ export default function StudentDetails() {
         </View>
       </View>
 
+      <Pressable
+        style={({ pressed }) => [
+          styles.endButton,
+          (pressed || ending) && styles.pressed,
+        ]}
+        onPress={endService}
+        disabled={ending}
+      >
+        <FontAwesome name="ban" size={15} color={Colors.danger} />
+        <Text style={styles.endButtonText}>
+          {ending ? "Ending…" : "End Transport Service"}
+        </Text>
+      </Pressable>
+
       <View style={styles.bottomSpace} />
     </ScrollView>
   );
@@ -638,6 +668,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     lineHeight: 20,
+  },
+  endButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 15,
+    marginTop: 20,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.danger,
+    backgroundColor: Colors.surface,
+  },
+  endButtonText: {
+    color: Colors.danger,
+    fontWeight: "700",
+    fontSize: 14,
   },
   bottomSpace: {
     height: 30,

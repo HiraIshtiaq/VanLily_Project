@@ -87,12 +87,13 @@ export default function ParentFees() {
 
       {childrenList.map((child) => {
         const childFees = fees.filter(
-          (fee) =>
-            String(fee.childId) === String(child.id) &&
-            fee.month === currentMonth,
+          (fee) => String(fee.childId) === String(child.id),
         );
 
-        const latestFee = childFees[0];
+        const latestFee = childFees.find((fee) => fee.month === currentMonth);
+        const previousFees = childFees.filter(
+          (fee) => fee.month !== currentMonth,
+        );
 
         return (
           <View key={child.id} style={styles.feeCard}>
@@ -218,6 +219,74 @@ export default function ParentFees() {
                 </Text>
               </View>
             )}
+
+            {previousFees.length > 0 ? (
+              <>
+                <View style={styles.divider} />
+                <Text style={styles.historyTitle}>Payment History</Text>
+
+                {previousFees.map((fee) => {
+                  const paid = fee.status === "Paid";
+                  const waiting = fee.status === "Pending Confirmation";
+
+                  return (
+                    <View key={fee.id} style={styles.historyItem}>
+                      <View style={styles.historyRow}>
+                        <View style={styles.historyInfo}>
+                          <Text style={styles.value}>{fee.month}</Text>
+                          <Text style={styles.historyNote}>
+                            Rs. {Number(fee.amount).toLocaleString("en-PK")}
+                            {fee.paidDate
+                              ? ` · Paid on ${fee.paidDate}`
+                              : ` · Due ${fee.dueDate || "Not specified"}`}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.statusPill,
+                            paid
+                              ? styles.statusPillPaid
+                              : waiting
+                                ? styles.statusPillPending
+                                : styles.statusPillUnpaid,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.status,
+                              paid
+                                ? styles.paid
+                                : waiting
+                                  ? styles.confirmation
+                                  : styles.unpaid,
+                            ]}
+                          >
+                            {fee.status === "Pending" ? "Unpaid" : fee.status}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {!paid && !waiting ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.submitButton,
+                            pressed && styles.pressed,
+                          ]}
+                          onPress={() => handleSubmit(child, fee)}
+                        >
+                          <FontAwesome
+                            name="credit-card"
+                            size={15}
+                            color={Colors.surface}
+                          />
+                          <Text style={styles.submitText}>Submit Payment</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </>
+            ) : null}
           </View>
         );
       })}
@@ -415,6 +484,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: "500",
+  },
+  historyTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: Colors.ink,
+  },
+  historyItem: {
+    marginTop: 12,
+  },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  historyInfo: {
+    flex: 1,
+  },
+  historyNote: {
+    fontSize: 11.5,
+    color: Colors.muted,
+    marginTop: 3,
   },
   bottomSpace: {
     height: 30,

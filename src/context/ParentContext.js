@@ -76,6 +76,7 @@ function mapChangeRequest(row) {
     van: driver?.van || "",
     pickupTime: row.pickup_time,
     dropTime: row.drop_time,
+    monthlyFee: row.monthly_fee,
     status: row.status,
     createdAt: row.created_at
       ? new Date(row.created_at).toLocaleDateString()
@@ -260,6 +261,7 @@ export function ParentProvider({ children }) {
         instructions: request.instructions || "",
         pickup_time: request.pickupTime || "",
         drop_time: request.dropTime || "",
+        monthly_fee: request.monthlyFee,
         status: "Pending",
       })
       .select("*, drivers(name, phone, van, avatar_url, user_id)")

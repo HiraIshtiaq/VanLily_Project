@@ -1,6 +1,6 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -13,15 +13,13 @@ import Header from "../../../../components/Header";
 import MissingScreen from "../../../../components/MissingScreen";
 import { Colors, Radius, Shadows } from "../../../../constants/design";
 import { useDriver } from "../../../../hooks/useDriver";
-import { useFee } from "../../../../hooks/useFee";
 import { useParent } from "../../../../hooks/useParent";
 import { useTransport } from "../../../../hooks/useTransport";
-import { findSchoolLink } from "../../../../lib/driverSchools";
 import { goBack } from "../../../../lib/goBack";
+import { acceptStudentRequest as acceptRequest } from "../../../../lib/transportService";
 
 export default function DriverRequests() {
-  const { driver, loaded, addStudent } = useDriver();
-  const { createUnpaidFee } = useFee();
+  const { driver, loaded, refresh: refreshStudents } = useDriver();
 
   const {
     getDriverChangeRequests,
@@ -43,8 +41,6 @@ export default function DriverRequests() {
   );
 
   const [busyId, setBusyId] = useState(null);
-
-  const savedChildRef = useRef({});
 
   async function run(request, action) {
     if (busyId) return;
@@ -75,66 +71,9 @@ export default function DriverRequests() {
       return;
     }
 
-    const month = new Date().toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    });
-
-    const schoolLink = request.schoolId
-      ? null
-      : await findSchoolLink(driver.id, request.school);
-    const resolvedSchoolId = request.schoolId || schoolLink?.school_id || null;
-
-    const childId = String(
-      request.childId || savedChildRef.current[request.id] || "",
-    );
-    const student = {
-      id: childId,
-      childId,
-      name: request.childName,
-      className: request.className,
-      school: request.school,
-      schoolId: resolvedSchoolId,
-      driverId: driver.id,
-      driver: driver.name,
-      driverName: driver.name,
-      phone: driver.phone,
-      driverPhone: driver.phone,
-      van: driver.van,
-      status: "Assigned",
-      parentId: request.parentId,
-      parentName: request.parentName,
-      parentPhone: request.parentPhone,
-      parentEmail: request.parentEmail,
-      homeAddress: request.homeAddress,
-      pickupLocation: request.pickupLocation,
-      pickupTime: request.pickupTime || "",
-      arrivalTime: request.dropTime || "",
-      homeDistance: "",
-      homeMinutes: "",
-      schoolDistance: "",
-      schoolMinutes: "",
-      lastUpdated: "",
-      instructions: request.instructions,
-    };
-
-    const savedStudent = await addStudent(student);
-    savedChildRef.current[request.id] = savedStudent.id;
-
-    await createUnpaidFee({
-      parentId: request.parentId,
-      childId: savedStudent.id,
-      driverId: driver.id,
-      childName: request.childName,
-      school: request.school,
-      month,
-      amount,
-      dueDate: `10 ${month}`,
-      driverName: driver.name,
-      driverPhone: driver.phone,
-    });
-
+    await acceptRequest(request.id, "transport");
     await updateJoinRequest(request.id, "Accepted");
+    refreshStudents();
 
     Alert.alert(
       "Request Accepted",
@@ -159,46 +98,23 @@ export default function DriverRequests() {
   }
 
   async function acceptChangeRequest(request) {
-    const schoolLink = request.schoolId
-      ? null
-      : await findSchoolLink(driver.id, request.school);
-    const resolvedSchoolId = request.schoolId || schoolLink?.school_id || null;
+    const amount = Number(request.monthlyFee);
 
-    const updatedStudent = {
-      id: String(request.childId),
-      childId: String(request.childId),
-      name: request.childName,
-      className: request.className,
-      school: request.school,
-      schoolId: resolvedSchoolId,
-      parentId: request.parentId,
-      parentName: request.parentName,
-      parentPhone: request.parentPhone,
-      parentEmail: request.parentEmail,
-      homeAddress: request.homeAddress,
-      pickupLocation: request.pickupLocation,
-      instructions: request.instructions,
-      driverId: driver.id,
-      driver: driver.name,
-      driverName: driver.name,
-      phone: driver.phone,
-      driverPhone: driver.phone,
-      van: driver.van,
-      pickupTime: request.pickupTime,
-      arrivalTime: request.dropTime,
-      status: "Assigned",
-      lastUpdated: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
+    if (!amount || amount <= 0) {
+      Alert.alert(
+        "Fee Missing",
+        "This request does not have a valid monthly fee. Ask the parent to submit a new request with a fee.",
+      );
+      return;
+    }
 
-    await addStudent(updatedStudent);
+    await acceptRequest(request.id, "driver_change");
     await updateDriverChangeRequest(request.id, "Accepted");
+    refreshStudents();
 
     Alert.alert(
       "Request Accepted",
-      `${request.childName} has been assigned to your van.`,
+      `${request.childName} has been assigned to your van. Monthly fee: Rs. ${amount.toLocaleString("en-PK")}.`,
     );
   }
 
@@ -361,15 +277,15 @@ export default function DriverRequests() {
                 </Text>
                 <Text style={styles.detail}>School: {request.school}</Text>
 
-                {!isChangeRequest ? (
-                  <View style={styles.feeBox}>
-                    <Text style={styles.feeLabel}>Proposed Monthly Fee</Text>
-                    <Text style={styles.feeAmount}>
-                      Rs.{" "}
-                      {Number(request.monthlyFee || 0).toLocaleString("en-PK")}
-                    </Text>
-                  </View>
-                ) : (
+                <View style={styles.feeBox}>
+                  <Text style={styles.feeLabel}>Proposed Monthly Fee</Text>
+                  <Text style={styles.feeAmount}>
+                    Rs.{" "}
+                    {Number(request.monthlyFee || 0).toLocaleString("en-PK")}
+                  </Text>
+                </View>
+
+                {isChangeRequest ? (
                   <>
                     <View style={styles.divider} />
                     <Text style={styles.sectionTitle}>
@@ -389,7 +305,7 @@ export default function DriverRequests() {
                       Drop-off Time: {request.dropTime || "Not provided"}
                     </Text>
                   </>
-                )}
+                ) : null}
 
                 <View style={styles.divider} />
                 <Text style={styles.sectionTitle}>Parent Details</Text>
